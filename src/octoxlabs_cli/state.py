@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from functools import partial
 
 import typer
 from octoxlabs import OctoxLabs
@@ -38,13 +39,16 @@ class State:
         """The API client. Commands that do not reach the server never create it."""
         if self._client is None:
             settings = self.settings
-            self._client = OctoxLabs(
+            client = partial(
+                OctoxLabs,
                 settings.url,
                 settings.token,
                 verify=settings.verify_ssl,
                 user_agent=USER_AGENT,
                 token_cache=FileTokenCache(default_directory(self.environ)) if settings.token_cache else None,
             )
+            # Without a timeout of its own, the client keeps the SDK's defaults.
+            self._client = client() if settings.timeout is None else client(timeout=settings.timeout)
         return self._client
 
     def configured_url(self) -> str | None:

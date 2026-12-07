@@ -6,10 +6,11 @@ variable. A configuration file will be the next source; commands only ever see t
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from octoxlabs_cli.env import ENV_NO_TOKEN_CACHE, ENV_TOKEN, ENV_URL, ENV_VERIFY_SSL
+from octoxlabs_cli.env import ENV_NO_TOKEN_CACHE, ENV_TIMEOUT, ENV_TOKEN, ENV_URL, ENV_VERIFY_SSL
 from octoxlabs_cli.errors import CLIError, ExitCode
 
 _TRUE = frozenset({"1", "true", "yes", "on"})
@@ -23,6 +24,7 @@ class Overrides:
     url: str | None = None
     verify_ssl: bool | None = None
     token_cache: bool | None = None
+    timeout: float | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -33,6 +35,8 @@ class Settings:
     token: str = field(repr=False)
     verify_ssl: bool = True
     token_cache: bool = True
+    timeout: float | None = None
+    """Seconds to wait for the server; ``None`` keeps the SDK's defaults."""
 
 
 def load_settings(overrides: Overrides, environ: Mapping[str, str]) -> Settings:
@@ -54,7 +58,8 @@ def load_settings(overrides: Overrides, environ: Mapping[str, str]) -> Settings:
     token_cache = overrides.token_cache
     if token_cache is None:
         token_cache = not env_flag(environ, ENV_NO_TOKEN_CACHE, default=False)
-    return Settings(url=url, token=token, verify_ssl=verify_ssl, token_cache=token_cache)
+    timeout = overrides.timeout if overrides.timeout is not None else env_seconds(environ, ENV_TIMEOUT)
+    return Settings(url=url, token=token, verify_ssl=verify_ssl, token_cache=token_cache, timeout=timeout)
 
 
 def env_value(environ: Mapping[str, str], name: str) -> str | None:
@@ -75,6 +80,29 @@ def env_flag(environ: Mapping[str, str], name: str, *, default: bool) -> bool:
         f"{name} must be true or false, not {value!r}",
         exit_code=ExitCode.CONFIGURATION,
     )
+
+
+def parse_seconds(value: str) -> float | None:
+    """A number of seconds greater than 0, or ``None`` when ``value`` is not one."""
+    try:
+        seconds = float(value)
+    except ValueError:
+        return None
+    return seconds if math.isfinite(seconds) and seconds > 0 else None
+
+
+def env_seconds(environ: Mapping[str, str], name: str) -> float | None:
+    """Read a duration in seconds from an environment variable; ``None`` when it is unset."""
+    value = env_value(environ, name)
+    if value is None:
+        return None
+    seconds = parse_seconds(value)
+    if seconds is None:
+        raise CLIError(
+            f"{name} must be a number of seconds greater than 0, not {value!r}",
+            exit_code=ExitCode.CONFIGURATION,
+        )
+    return seconds
 
 
 def _missing_hint(missing: list[str]) -> str:

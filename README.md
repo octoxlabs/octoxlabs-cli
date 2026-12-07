@@ -70,6 +70,7 @@ Settings come from command-line options first, then from environment variables.
 | `OCTOXLABS_VERIFY_SSL`     | `--verify-ssl` / `--no-verify-ssl`  | Verify the server's TLS certificate. Default: `true`.        |
 | `OCTOXLABS_NO_TOKEN_CACHE` | `--no-token-cache`                  | Exchange the API token on every run. Default: `false`.       |
 | `OCTOXLABS_OUTPUT`         | `--output`, `-o`                    | The output format: `table`, `json` or `jsonl`.               |
+| `OCTOXLABS_TIMEOUT`        | `--timeout`                         | Seconds to wait for the server. Default: 10 to connect, 60 for an answer. |
 | `OCTOXLABS_DEBUG`          | `--debug`                           | Log HTTP requests to standard error. Default: `false`.       |
 
 The token has no option on purpose: command-line arguments end up in the shell history and in process listings.
@@ -86,6 +87,12 @@ For an instance whose certificate is signed by an internal certificate authority
 CA's certificate bundle. Set `OCTOXLABS_VERIFY_SSL=false` only for an instance you trust on a network you trust.
 
 The CLI uses the proxy in `HTTPS_PROXY`, and skips it for the hosts in `NO_PROXY`.
+
+### Timeouts
+
+`--timeout` sets how long the CLI waits for the server to accept a connection, and then for each answer. A failed
+connection is tried three times in all, so a server that cannot be reached fails after about three timeouts. A
+short timeout makes scripts and agents fail fast; a long one suits slow operations, such as testing a connection.
 
 ## Output
 
@@ -124,7 +131,7 @@ usually how to fix it.
 | 3    | Configuration: the URL or the token is missing or invalid                |
 | 4    | Connection: the server could not be reached, or its certificate was not trusted |
 | 5    | Authentication: the server refused the API token                         |
-| 6    | Permission denied: the token's user may not do this                      |
+| 6    | Permission denied: the token's user lacks the permission, or the action needs a browser session |
 | 7    | Not found                                                                |
 | 8    | Bad request: the server rejected the input, such as an invalid query     |
 | 9    | Rate limited: retry later                                                |

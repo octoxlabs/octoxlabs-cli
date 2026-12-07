@@ -3,7 +3,15 @@ from __future__ import annotations
 import pytest
 
 from octoxlabs_cli.errors import CLIError, ExitCode
-from octoxlabs_cli.settings import Overrides, Settings, env_flag, env_value, load_settings
+from octoxlabs_cli.settings import (
+    Overrides,
+    Settings,
+    env_flag,
+    env_seconds,
+    env_value,
+    load_settings,
+    parse_seconds,
+)
 
 URL = "https://octox.test"
 TOKEN = "secret-token"
@@ -90,3 +98,27 @@ def test_env_flag_rejects_other_values() -> None:
     with pytest.raises(CLIError, match="NAME must be true or false, not 'maybe'") as raised:
         env_flag({"NAME": "maybe"}, "NAME", default=True)
     assert raised.value.exit_code is ExitCode.CONFIGURATION
+
+
+def test_timeout_comes_from_the_environment_or_the_option() -> None:
+    environ = {"OCTOXLABS_URL": URL, "OCTOXLABS_TOKEN": TOKEN, "OCTOXLABS_TIMEOUT": "2.5"}
+    assert load_settings(Overrides(), {**environ, "OCTOXLABS_TIMEOUT": ""}).timeout is None
+    assert load_settings(Overrides(), environ).timeout == 2.5
+    assert load_settings(Overrides(timeout=7), environ).timeout == 7
+
+
+@pytest.mark.parametrize(("value", "expected"), [("3", 3.0), ("0.5", 0.5), ("0", None), ("-1", None), ("abc", None)])
+def test_parse_seconds(value: str, expected: float | None) -> None:
+    assert parse_seconds(value) == expected
+
+
+@pytest.mark.parametrize("value", ["nan", "inf"])
+def test_parse_seconds_rejects_non_finite_numbers(value: str) -> None:
+    assert parse_seconds(value) is None
+
+
+def test_env_seconds_rejects_other_values() -> None:
+    with pytest.raises(CLIError) as excinfo:
+        env_seconds({"OCTOXLABS_TIMEOUT": "soon"}, "OCTOXLABS_TIMEOUT")
+    assert excinfo.value.message == "OCTOXLABS_TIMEOUT must be a number of seconds greater than 0, not 'soon'"
+    assert excinfo.value.exit_code is ExitCode.CONFIGURATION

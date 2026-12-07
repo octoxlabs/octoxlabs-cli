@@ -4,6 +4,7 @@ import json
 import logging
 import runpy
 import sys
+from unittest import mock
 
 import octoxlabs
 import pytest
@@ -42,6 +43,22 @@ def test_an_unknown_command_is_a_usage_error() -> None:
     result = run("nope")
     assert result.exit_code == ExitCode.USAGE
     assert "No such command" in result.stderr
+
+
+@pytest.mark.parametrize("value", ["0", "-2", "nan", "soon"])
+def test_an_invalid_timeout_is_a_usage_error(value: str) -> None:
+    result = run("--timeout", value, "ping")
+    assert result.exit_code == ExitCode.USAGE
+    assert "--timeout" in result.stderr
+
+
+@pytest.mark.usefixtures("configured", "token_exchange")
+def test_the_timeout_option_reaches_the_client(mocked: responses.RequestsMock) -> None:
+    mocked.get(PING_URL, json={"pong": "ok"})
+    with mock.patch("octoxlabs_cli.state.OctoxLabs", wraps=octoxlabs.OctoxLabs) as client_class:
+        result = run("--timeout", "4.5", "ping")
+    assert result.exit_code == 0
+    assert client_class.call_args.kwargs["timeout"] == 4.5
 
 
 @pytest.mark.usefixtures("configured", "token_exchange")

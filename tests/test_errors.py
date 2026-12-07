@@ -20,7 +20,7 @@ from octoxlabs import (
     ServerError,
 )
 
-from octoxlabs_cli.errors import CLIError, ExitCode, describe
+from octoxlabs_cli.errors import SESSION_ONLY, CLIError, ExitCode, describe
 
 POOL = urllib3.HTTPSConnectionPool("octox.test")
 
@@ -69,6 +69,23 @@ def test_api_errors(error_class: type[APIError], status: int, exit_code: ExitCod
     assert failure.message == f"{status}: detail"
 
 
+def test_permission_errors_point_at_the_role() -> None:
+    hint = describe(api_error(PermissionDeniedError, 403)).hint
+    assert hint is not None
+    assert "role" in hint
+
+
+def test_session_only_actions_point_at_the_web_interface() -> None:
+    body = {"detail": "This action needs a browser session; API tokens cannot perform it.", "code": SESSION_ONLY}
+    error = PermissionDeniedError("detail", status_code=403, method="POST", url="https://octox.test/api/x", body=body)
+
+    failure = describe(error)
+
+    assert failure.exit_code is ExitCode.PERMISSION_DENIED
+    assert failure.message.startswith("This action needs a browser session")
+    assert failure.hint == "Do it in the web interface."
+
+
 def test_authentication_errors_point_at_the_token() -> None:
     hint = describe(api_error(AuthenticationError, 401)).hint
     assert hint is not None
@@ -89,6 +106,8 @@ def test_timeout() -> None:
     failure = describe(APITimeoutError("GET timed out"), url="https://octox.test:8443")
     assert failure.message == "octox.test:8443 did not respond in time"
     assert failure.exit_code is ExitCode.CONNECTION
+    assert failure.hint is not None
+    assert "--timeout" in failure.hint
 
 
 def test_untrusted_certificate() -> None:

@@ -14,10 +14,18 @@ from typer.core import TyperGroup
 
 from octoxlabs_cli._version import __version__
 from octoxlabs_cli.commands import ping
-from octoxlabs_cli.env import ENV_DEBUG, ENV_NO_TOKEN_CACHE, ENV_OUTPUT, ENV_TOKEN, ENV_URL, ENV_VERIFY_SSL
+from octoxlabs_cli.env import (
+    ENV_DEBUG,
+    ENV_NO_TOKEN_CACHE,
+    ENV_OUTPUT,
+    ENV_TIMEOUT,
+    ENV_TOKEN,
+    ENV_URL,
+    ENV_VERIFY_SSL,
+)
 from octoxlabs_cli.errors import CLIError, describe
 from octoxlabs_cli.output import Output, OutputFormat
-from octoxlabs_cli.settings import Overrides, env_flag
+from octoxlabs_cli.settings import Overrides, env_flag, parse_seconds
 from octoxlabs_cli.state import State
 
 logger = logging.getLogger(__name__)
@@ -34,6 +42,7 @@ EPILOG = f"""[bold]Environment variables[/bold]
   {ENV_VERIFY_SSL}      false to skip TLS certificate checks
   {ENV_NO_TOKEN_CACHE}  true to exchange the token on every run
   {ENV_OUTPUT}          Default output format: table, json or jsonl
+  {ENV_TIMEOUT}         Seconds to wait for the server
   {ENV_DEBUG}           true to log HTTP requests to standard error
 
 [bold]Exit codes[/bold]
@@ -74,6 +83,12 @@ app = typer.Typer(
 app.command(epilog=ping.EPILOG)(ping.ping)
 
 
+def _check_timeout(value: float | None) -> float | None:
+    if value is not None and parse_seconds(str(value)) is None:
+        raise typer.BadParameter(f"must be a number of seconds greater than 0, not {value:g}")
+    return value
+
+
 def _show_version(value: bool) -> None:
     if value:
         typer.echo(f"octoxlabs-cli {__version__}")
@@ -97,6 +112,16 @@ def root(
             show_default=False,
         ),
     ] = None,
+    timeout: Annotated[
+        float | None,
+        typer.Option(
+            metavar="SECONDS",
+            callback=_check_timeout,
+            help=f"Seconds to wait for the server to accept a connection and to answer; 10 and 60 by default. "
+            f"Overrides {ENV_TIMEOUT}.",
+            show_default=False,
+        ),
+    ] = None,
     no_token_cache: Annotated[
         bool,
         typer.Option(
@@ -113,7 +138,13 @@ def root(
         typer.Option("--version", callback=_show_version, is_eager=True, help="Show the versions and exit."),
     ] = False,
 ) -> None:
-    state = State(overrides=Overrides(url=url, verify_ssl=verify_ssl, token_cache=False if no_token_cache else None))
+    overrides = Overrides(
+        url=url,
+        verify_ssl=verify_ssl,
+        token_cache=False if no_token_cache else None,
+        timeout=timeout,
+    )
+    state = State(overrides=overrides)
     _configure_logging(debug=debug or env_flag(state.environ, ENV_DEBUG, default=False))
     ctx.obj = state
     ctx.call_on_close(state.close)

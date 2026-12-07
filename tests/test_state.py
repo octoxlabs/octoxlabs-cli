@@ -37,6 +37,15 @@ def test_the_token_cache_can_be_turned_off() -> None:
     assert client_class.call_args.kwargs["token_cache"] is None
 
 
+def test_the_client_keeps_the_sdk_timeout_unless_one_is_set() -> None:
+    with mock.patch("octoxlabs_cli.state.OctoxLabs") as client_class:
+        State(environ=ENVIRON).client  # noqa: B018 - creates the client
+        State(overrides=Overrides(timeout=3), environ=ENVIRON).client  # noqa: B018 - creates the client
+    default, given = client_class.call_args_list
+    assert "timeout" not in default.kwargs
+    assert given.kwargs["timeout"] == 3
+
+
 def test_closing_without_a_client_does_nothing() -> None:
     State(environ={}).close()
 

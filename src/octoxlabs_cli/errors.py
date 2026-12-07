@@ -9,6 +9,7 @@ import socket
 import ssl
 from dataclasses import dataclass
 from enum import IntEnum
+from typing import Final
 from urllib.parse import urlsplit
 
 from octoxlabs import (
@@ -25,7 +26,7 @@ from octoxlabs import (
     ServerError,
 )
 
-from octoxlabs_cli.env import ENV_TOKEN, ENV_URL, ENV_VERIFY_SSL
+from octoxlabs_cli.env import ENV_TIMEOUT, ENV_TOKEN, ENV_URL, ENV_VERIFY_SSL
 
 
 class ExitCode(IntEnum):
@@ -75,6 +76,9 @@ class Failure:
     hint: str | None = None
 
 
+SESSION_ONLY: Final = "session_only"
+"""The ``code`` of a 403 for actions that need a browser session, whatever the user's role."""
+
 _TOKEN_HINT = (
     f"Check {ENV_TOKEN}. Tokens expire after the lifetime chosen when they were generated; generate a new one "
     "under Account Settings → My API Token."
@@ -85,7 +89,7 @@ _STATUS_CODES: tuple[tuple[type[APIError], ExitCode, str | None], ...] = (
     (
         PermissionDeniedError,
         ExitCode.PERMISSION_DENIED,
-        "The token's user lacks the permission. Some endpoints are also closed to API tokens.",
+        "The API token acts with its user's role and groups; an admin can change them under Settings → Users.",
     ),
     (NotFoundError, ExitCode.NOT_FOUND, None),
     (BadRequestError, ExitCode.BAD_REQUEST, None),
@@ -102,6 +106,12 @@ def describe(error: Exception, *, url: str | None = None) -> Failure:
         return Failure(str(error), ExitCode.CONFIGURATION, f"Set {ENV_URL} to the address of your instance.")
     if isinstance(error, APIConnectionError):
         return _describe_connection_error(error, urlsplit(url).netloc if url else "the server")
+    if isinstance(error, PermissionDeniedError) and error.code == SESSION_ONLY:
+        return Failure(
+            "This action needs a browser session; API tokens cannot perform it, whatever the user's role",
+            ExitCode.PERMISSION_DENIED,
+            "Do it in the web interface.",
+        )
     if isinstance(error, APIError):
         for error_class, exit_code, hint in _STATUS_CODES:
             if isinstance(error, error_class):
@@ -113,7 +123,11 @@ def describe(error: Exception, *, url: str | None = None) -> Failure:
 
 def _describe_connection_error(error: APIConnectionError, server: str) -> Failure:
     if isinstance(error, APITimeoutError):
-        return Failure(f"{server} did not respond in time", ExitCode.CONNECTION, "Check the network, or try again.")
+        return Failure(
+            f"{server} did not respond in time",
+            ExitCode.CONNECTION,
+            f"Check the network, or wait longer with --timeout or {ENV_TIMEOUT}.",
+        )
     cause = _root_cause(error)
     if isinstance(cause, ssl.SSLCertVerificationError):
         return Failure(
