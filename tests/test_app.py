@@ -13,6 +13,7 @@ import responses
 from octoxlabs_cli import __version__
 from octoxlabs_cli.app import _configure_logging, _StderrHandler
 from octoxlabs_cli.errors import ExitCode
+from octoxlabs_cli.updates import UpdateCheckError, UpdateNotice
 from tests.conftest import PING_URL, run
 
 
@@ -43,6 +44,30 @@ def test_an_unknown_command_is_a_usage_error() -> None:
     result = run("nope")
     assert result.exit_code == ExitCode.USAGE
     assert "No such command" in result.stderr
+
+
+@pytest.mark.usefixtures("configured", "token_exchange")
+def test_commands_end_with_the_update_notice(mocked: responses.RequestsMock) -> None:
+    mocked.get(PING_URL, json={"pong": "ok"})
+    with (
+        mock.patch.object(UpdateNotice, "wanted", return_value=True),
+        mock.patch.object(UpdateNotice, "start") as start,
+        mock.patch.object(UpdateNotice, "finish") as finish,
+    ):
+        result = run("ping")
+    assert result.exit_code == 0
+    start.assert_called_once_with()
+    finish.assert_called_once_with()
+
+
+def test_upgrade_does_not_show_the_update_notice() -> None:
+    with (
+        mock.patch.object(UpdateNotice, "wanted", return_value=True),
+        mock.patch.object(UpdateNotice, "start") as start,
+        mock.patch("octoxlabs_cli.commands.upgrade.latest_version", side_effect=UpdateCheckError("offline")),
+    ):
+        run("upgrade")
+    start.assert_not_called()
 
 
 @pytest.mark.parametrize("value", ["0", "-2", "nan", "soon"])

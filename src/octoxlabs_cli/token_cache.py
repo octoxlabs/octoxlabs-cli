@@ -29,15 +29,20 @@ _POSIX = os.name == "posix"
 _WINDOWS = os.name == "nt"
 
 
-def default_directory(environ: Mapping[str, str] | None = None) -> Path:
-    """The directory of the token files: the user's cache directory, as the platform defines it."""
+def cache_directory(environ: Mapping[str, str] | None = None) -> Path:
+    """The CLI's cache directory, inside the user's cache directory as the platform defines it."""
     env = os.environ if environ is None else environ
     if _WINDOWS:
         base = Path(env.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
-        return base / "octoxlabs" / "cache" / "tokens"
+        return base / "octoxlabs" / "cache"
     xdg_cache = env.get("XDG_CACHE_HOME", "")
     base = Path(xdg_cache) if os.path.isabs(xdg_cache) else Path.home() / ".cache"
-    return base / "octoxlabs" / "tokens"
+    return base / "octoxlabs"
+
+
+def default_directory(environ: Mapping[str, str] | None = None) -> Path:
+    """The directory of the token files."""
+    return cache_directory(environ) / "tokens"
 
 
 class FileTokenCache:

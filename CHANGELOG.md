@@ -9,6 +9,9 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - `--timeout` and `OCTOXLABS_TIMEOUT`: how long to wait for the server.
+- `octoxlabs upgrade`: upgrade the CLI the way it was installed, or only look for a new version with `--check`.
+- A notice at the end of a command when a new version is out, at a terminal only, checked at most once a day.
+  `OCTOXLABS_NO_UPDATE_CHECK=true` turns it off.
 
 ### Changed
 

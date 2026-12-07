@@ -32,6 +32,22 @@ pip install octoxlabs-cli
 
 Until the first stable release, add `--pre` to `pip install`, or `--pip-args=--pre` to `pipx install`.
 
+### Upgrading
+
+```shell
+octoxlabs upgrade            # asks, then upgrades the way the CLI was installed
+octoxlabs upgrade --check    # only says whether a new version is out, and the command that installs it
+```
+
+`upgrade` runs `pipx upgrade`, `uv tool upgrade`, or the pip of the CLI's virtual environment, depending on how the
+CLI was installed. It does not change an installation in the system's Python or on Windows, where the running
+program cannot be replaced; it shows the command to run instead. Pass `--yes` to upgrade without the question, as
+a script must.
+
+Once a day at most, the CLI asks PyPI whether a new version is out, and mentions it on standard error when a
+command ends. It does so only at a terminal: never when its output goes to a pipe or a file, and never in CI. Set
+`OCTOXLABS_NO_UPDATE_CHECK=true` to turn it off, for instance on a machine without Internet access.
+
 ## Authentication
 
 The CLI authenticates with an API token. Every user creates their own, and the token sees what its user is allowed
@@ -72,6 +88,7 @@ Settings come from command-line options first, then from environment variables.
 | `OCTOXLABS_OUTPUT`         | `--output`, `-o`                    | The output format: `table`, `json` or `jsonl`.               |
 | `OCTOXLABS_TIMEOUT`        | `--timeout`                         | Seconds to wait for the server. Default: 10 to connect, 60 for an answer. |
 | `OCTOXLABS_DEBUG`          | `--debug`                           | Log HTTP requests to standard error. Default: `false`.       |
+| `OCTOXLABS_NO_UPDATE_CHECK` |                                    | Do not look for new versions on PyPI. Default: `false`.      |
 
 The token has no option on purpose: command-line arguments end up in the shell history and in process listings.
 

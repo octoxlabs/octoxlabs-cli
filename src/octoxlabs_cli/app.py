@@ -13,10 +13,11 @@ from octoxlabs import OctoxLabsError
 from typer.core import TyperGroup
 
 from octoxlabs_cli._version import __version__
-from octoxlabs_cli.commands import ping
+from octoxlabs_cli.commands import ping, upgrade
 from octoxlabs_cli.env import (
     ENV_DEBUG,
     ENV_NO_TOKEN_CACHE,
+    ENV_NO_UPDATE_CHECK,
     ENV_OUTPUT,
     ENV_TIMEOUT,
     ENV_TOKEN,
@@ -27,6 +28,7 @@ from octoxlabs_cli.errors import CLIError, describe
 from octoxlabs_cli.output import Output, OutputFormat
 from octoxlabs_cli.settings import Overrides, env_flag, parse_seconds
 from octoxlabs_cli.state import State
+from octoxlabs_cli.updates import UpdateNotice
 
 logger = logging.getLogger(__name__)
 
@@ -37,13 +39,14 @@ Connects to the instance at {ENV_URL} with the API token in {ENV_TOKEN}.
 
 EPILOG = f"""[bold]Environment variables[/bold]
 
-  {ENV_URL}             The address of the instance
-  {ENV_TOKEN}           API token, from Account Settings → My API Token
-  {ENV_VERIFY_SSL}      false to skip TLS certificate checks
-  {ENV_NO_TOKEN_CACHE}  true to exchange the token on every run
-  {ENV_OUTPUT}          Default output format: table, json or jsonl
-  {ENV_TIMEOUT}         Seconds to wait for the server
-  {ENV_DEBUG}           true to log HTTP requests to standard error
+  {ENV_URL}              The address of the instance
+  {ENV_TOKEN}            API token, from Account Settings → My API Token
+  {ENV_VERIFY_SSL}       false to skip TLS certificate checks
+  {ENV_NO_TOKEN_CACHE}   true to exchange the token on every run
+  {ENV_OUTPUT}           Default output format: table, json or jsonl
+  {ENV_TIMEOUT}          Seconds to wait for the server
+  {ENV_DEBUG}            true to log HTTP requests to standard error
+  {ENV_NO_UPDATE_CHECK}  true to stop looking for new versions
 
 [bold]Exit codes[/bold]
 
@@ -81,6 +84,7 @@ app = typer.Typer(
     context_settings={"help_option_names": ["-h", "--help"], "max_content_width": 120},
 )
 app.command(epilog=ping.EPILOG)(ping.ping)
+app.command(epilog=upgrade.EPILOG)(upgrade.upgrade)
 
 
 def _check_timeout(value: float | None) -> float | None:
@@ -148,6 +152,10 @@ def root(
     _configure_logging(debug=debug or env_flag(state.environ, ENV_DEBUG, default=False))
     ctx.obj = state
     ctx.call_on_close(state.close)
+    if ctx.invoked_subcommand != "upgrade" and UpdateNotice.wanted(state.environ, sys.stderr):
+        notice = UpdateNotice(state.environ)
+        notice.start()
+        ctx.call_on_close(notice.finish)
 
 
 class _StderrHandler(logging.Handler):

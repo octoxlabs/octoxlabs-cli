@@ -13,6 +13,8 @@ authors = [{ name = "Octox Labs Development Team", email = "development@octoxlab
 requires-python = ">=3.11"
 dependencies = [
     "octoxlabs>=1.0.0rc2,<2",
+    "packaging>=24",
+    "requests>=2.32,<3",
     "rich>=14",
     "typer>=0.20",
 ]

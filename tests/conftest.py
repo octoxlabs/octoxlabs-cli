@@ -41,6 +41,8 @@ def environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         "OCTOXLABS_NO_TOKEN_CACHE",
         "OCTOXLABS_OUTPUT",
         "OCTOXLABS_DEBUG",
+        "OCTOXLABS_TIMEOUT",
+        "OCTOXLABS_NO_UPDATE_CHECK",
     ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
@@ -81,6 +83,6 @@ def token_exchange(mocked: responses.RequestsMock) -> responses.BaseResponse:
     return response
 
 
-def run(*args: str) -> Result:
-    """Run the CLI in-process, with separate standard output and error."""
-    return CliRunner().invoke(app, list(args))
+def run(*args: str, stdin: str | None = None) -> Result:
+    """Run the CLI in-process, with separate standard output and error, and ``stdin`` as its input."""
+    return CliRunner().invoke(app, list(args), input=stdin)
