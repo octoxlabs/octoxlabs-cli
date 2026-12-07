@@ -1,0 +1,146 @@
+"""The ``octoxlabs`` command: its root options, its commands, and how errors end a run."""
+
+from __future__ import annotations
+
+import logging
+import platform
+import sys
+from typing import Annotated, Any
+
+import octoxlabs
+import typer
+from octoxlabs import OctoxLabsError
+from typer.core import TyperGroup
+
+from octoxlabs_cli._version import __version__
+from octoxlabs_cli.commands import ping
+from octoxlabs_cli.env import ENV_DEBUG, ENV_NO_TOKEN_CACHE, ENV_OUTPUT, ENV_TOKEN, ENV_URL, ENV_VERIFY_SSL
+from octoxlabs_cli.errors import CLIError, describe
+from octoxlabs_cli.output import Output, OutputFormat
+from octoxlabs_cli.settings import Overrides, env_flag
+from octoxlabs_cli.state import State
+
+logger = logging.getLogger(__name__)
+
+HELP = f"""Work with Octox Labs from the command line.
+
+Connects to the instance at {ENV_URL} with the API token in {ENV_TOKEN}.
+"""
+
+EPILOG = f"""[bold]Environment variables[/bold]
+
+  {ENV_URL}             The address of the instance
+  {ENV_TOKEN}           API token, from Account Settings → My API Token
+  {ENV_VERIFY_SSL}      false to skip TLS certificate checks
+  {ENV_NO_TOKEN_CACHE}  true to exchange the token on every run
+  {ENV_OUTPUT}          Default output format: table, json or jsonl
+  {ENV_DEBUG}           true to log HTTP requests to standard error
+
+[bold]Exit codes[/bold]
+
+  0  success             5  authentication       10  server error
+  1  error               6  permission denied   130  interrupted
+  2  invalid usage       7  not found
+  3  configuration       8  bad request
+  4  connection          9  rate limited
+"""
+
+
+class RootGroup(TyperGroup):
+    """Ends the run with a message and an exit code when a command fails."""
+
+    # Typer itself ends the run with 130 on Ctrl-C, and quietly when the reader of a pipe goes away.
+    def invoke(self, ctx: Any) -> Any:  # Any: Typer's own Context base class is private.
+        try:
+            return super().invoke(ctx)
+        except (CLIError, OctoxLabsError) as error:
+            logger.debug("The command failed", exc_info=error)
+            state = ctx.find_object(State)
+            failure = describe(error, url=state.configured_url() if state else None)
+        Output(OutputFormat.TABLE).failure(failure)
+        raise typer.Exit(failure.exit_code)
+
+
+app = typer.Typer(
+    name="octoxlabs",
+    cls=RootGroup,
+    help=HELP,
+    epilog=EPILOG,
+    no_args_is_help=True,
+    rich_markup_mode="rich",
+    pretty_exceptions_enable=False,
+    context_settings={"help_option_names": ["-h", "--help"], "max_content_width": 120},
+)
+app.command(epilog=ping.EPILOG)(ping.ping)
+
+
+def _show_version(value: bool) -> None:
+    if value:
+        typer.echo(f"octoxlabs-cli {__version__}")
+        typer.echo(f"octoxlabs SDK {octoxlabs.__version__}")
+        typer.echo(f"Python {platform.python_version()}")
+        raise typer.Exit
+
+
+@app.callback()
+def root(
+    ctx: typer.Context,
+    url: Annotated[
+        str | None,
+        typer.Option(metavar="URL", help=f"The address of the instance. Overrides {ENV_URL}.", show_default=False),
+    ] = None,
+    verify_ssl: Annotated[
+        bool | None,
+        typer.Option(
+            "--verify-ssl/--no-verify-ssl",
+            help=f"Verify the server's TLS certificate. Overrides {ENV_VERIFY_SSL}.",
+            show_default=False,
+        ),
+    ] = None,
+    no_token_cache: Annotated[
+        bool,
+        typer.Option(
+            "--no-token-cache",
+            help=f"Exchange the API token instead of reusing a cached access token. Overrides {ENV_NO_TOKEN_CACHE}.",
+        ),
+    ] = False,
+    debug: Annotated[
+        bool,
+        typer.Option("--debug", help=f"Log HTTP requests to standard error. Overrides {ENV_DEBUG}."),
+    ] = False,
+    version: Annotated[
+        bool,
+        typer.Option("--version", callback=_show_version, is_eager=True, help="Show the versions and exit."),
+    ] = False,
+) -> None:
+    state = State(overrides=Overrides(url=url, verify_ssl=verify_ssl, token_cache=False if no_token_cache else None))
+    _configure_logging(debug=debug or env_flag(state.environ, ENV_DEBUG, default=False))
+    ctx.obj = state
+    ctx.call_on_close(state.close)
+
+
+class _StderrHandler(logging.Handler):
+    """Writes to the current standard error, even when it is replaced after the handler is created."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            sys.stderr.write(self.format(record) + "\n")
+        except Exception:
+            self.handleError(record)
+
+
+def _configure_logging(*, debug: bool) -> None:
+    handler = _StderrHandler()
+    handler.setFormatter(logging.Formatter("%(levelname)s %(name)s: %(message)s" if debug else "Warning: %(message)s"))
+    for name in ("octoxlabs", "octoxlabs_cli"):
+        logger = logging.getLogger(name)
+        for existing in [h for h in logger.handlers if isinstance(h, _StderrHandler)]:
+            logger.removeHandler(existing)
+        logger.addHandler(handler)
+        logger.setLevel(logging.DEBUG if debug else logging.WARNING)
+        logger.propagate = False
+
+
+def main() -> None:
+    """Run the CLI."""
+    app()

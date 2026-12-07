@@ -1,0 +1,16 @@
+name: Feature request
+description: Something the CLI should do, such as a command it does not have yet.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you want to do
+      description: The task you are trying to accomplish, and what stops you today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How the CLI could support it
+      description: For example, the command you would run and what it would print.

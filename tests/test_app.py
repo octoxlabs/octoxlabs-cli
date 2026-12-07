@@ -1,0 +1,115 @@
+from __future__ import annotations
+
+import json
+import logging
+import runpy
+import sys
+
+import octoxlabs
+import pytest
+import responses
+
+from octoxlabs_cli import __version__
+from octoxlabs_cli.app import _configure_logging, _StderrHandler
+from octoxlabs_cli.errors import ExitCode
+from tests.conftest import PING_URL, run
+
+
+def test_help_lists_commands_environment_variables_and_exit_codes() -> None:
+    result = run("--help")
+    assert result.exit_code == 0
+    for text in ("ping", "OCTOXLABS_URL", "OCTOXLABS_TOKEN", "Exit codes", "permission denied"):
+        assert text in result.stdout
+
+
+def test_no_arguments_show_the_help() -> None:
+    result = run()
+    assert result.exit_code == ExitCode.USAGE
+    assert "Usage" in result.output
+
+
+def test_version() -> None:
+    result = run("--version")
+    assert result.exit_code == 0
+    assert result.stdout.splitlines() == [
+        f"octoxlabs-cli {__version__}",
+        f"octoxlabs SDK {octoxlabs.__version__}",
+        f"Python {sys.version.split()[0]}",
+    ]
+
+
+def test_an_unknown_command_is_a_usage_error() -> None:
+    result = run("nope")
+    assert result.exit_code == ExitCode.USAGE
+    assert "No such command" in result.stderr
+
+
+@pytest.mark.usefixtures("configured", "token_exchange")
+@pytest.mark.parametrize("enable", ["--debug", "OCTOXLABS_DEBUG"])
+def test_debug_logs_requests_to_standard_error(
+    mocked: responses.RequestsMock, monkeypatch: pytest.MonkeyPatch, enable: str
+) -> None:
+    mocked.get(PING_URL, json={"pong": "ok"})
+    args = [enable] if enable.startswith("--") else []
+    if not args:
+        monkeypatch.setenv(enable, "true")
+
+    result = run(*args, "ping")
+
+    assert result.exit_code == 0
+    assert json.loads(result.stdout)["ok"] is True
+    assert f"DEBUG octoxlabs: GET {PING_URL} -> 200" in result.stderr
+
+
+@pytest.mark.usefixtures("configured")
+def test_debug_logs_why_a_command_failed(mocked: responses.RequestsMock) -> None:
+    mocked.post(PING_URL.replace("ping", "token/token"), json={"detail": "Invalid token."}, status=403)
+    result = run("--debug", "ping")
+    assert result.exit_code == ExitCode.AUTHENTICATION
+    assert "DEBUG octoxlabs_cli.app: The command failed" in result.stderr
+    assert "Traceback" in result.stderr
+
+
+def test_an_invalid_debug_variable(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OCTOXLABS_DEBUG", "maybe")
+    result = run("ping")
+    assert result.exit_code == ExitCode.CONFIGURATION
+    assert result.stderr == "Error: OCTOXLABS_DEBUG must be true or false, not 'maybe'\n"
+
+
+def test_logging_is_configured_once_per_run() -> None:
+    run("--debug", "ping")
+    run("--debug", "ping")
+    for name in ("octoxlabs", "octoxlabs_cli"):
+        logger = logging.getLogger(name)
+        assert len([h for h in logger.handlers if isinstance(h, _StderrHandler)]) == 1
+        assert logger.propagate is False
+
+
+def test_warnings_are_shown_without_debug(capsys: pytest.CaptureFixture[str]) -> None:
+    _configure_logging(debug=False)
+    logging.getLogger("octoxlabs").warning("Token cache %s failed", "get")
+    logging.getLogger("octoxlabs").debug("hidden")
+    assert capsys.readouterr().err == "Warning: Token cache get failed\n"
+
+
+def test_a_failing_log_stream_does_not_fail_the_command(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Broken:
+        def write(self, text: str) -> int:
+            raise OSError("closed")
+
+    handler = _StderrHandler()
+    handled: list[logging.LogRecord] = []
+    monkeypatch.setattr(handler, "handleError", handled.append)
+    monkeypatch.setattr(sys, "stderr", Broken())
+    record = logging.LogRecord("octoxlabs", logging.WARNING, __file__, 1, "message", None, None)
+    handler.emit(record)
+    assert handled == [record]
+
+
+def test_runs_as_a_module(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setattr(sys, "argv", ["octoxlabs", "--version"])
+    with pytest.raises(SystemExit) as exited:
+        runpy.run_module("octoxlabs_cli", run_name="__main__")
+    assert exited.value.code == 0
+    assert capsys.readouterr().out.startswith(f"octoxlabs-cli {__version__}")

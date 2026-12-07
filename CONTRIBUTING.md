@@ -1,0 +1,60 @@
+# Contributing to octoxlabs-cli
+
+Thanks for helping improve the CLI. Bug reports and pull requests are welcome on
+[GitHub](https://github.com/octoxlabs/octoxlabs-cli).
+
+## Development setup
+
+The CLI supports Python 3.11 and newer; develop on the newest release.
+
+```shell
+git clone git@github.com:octoxlabs/octoxlabs-cli.git
+cd octoxlabs-cli
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e '.[dev]'
+pre-commit install
+```
+
+To work on the CLI and the [SDK](https://github.com/octoxlabs/py-octoxlabs) together, install a clone of the SDK into
+the same environment with `pip install -e ../py-octoxlabs`.
+
+## Checks
+
+Every pull request runs the same checks as below, on Python 3.11 to 3.14:
+
+```shell
+ruff check .            # lint
+ruff format .           # format
+mypy                    # type check (strict)
+pytest --cov            # tests; coverage must stay at or above 95%
+```
+
+Tests never reach a real server: HTTP is mocked with [responses](https://github.com/getsentry/responses).
+
+## Design rules
+
+These keep the CLI predictable for scripts and AI agents. A change that breaks one needs a good reason.
+
+- Results go to standard output through `octoxlabs_cli.output`; messages, warnings and errors go to standard error.
+- Every format a command supports carries the same data: tables may leave columns out, JSON may not.
+- Failures end with an exit code from `octoxlabs_cli.errors.ExitCode`. A code never changes meaning.
+- Commands read settings through the run's `State`, never from the environment directly, so that a configuration
+  file can be added as one more source.
+- Secrets have no command-line option, and never appear in output or logs.
+- Every command has a docstring and examples in its `--help`.
+
+## Pull requests
+
+1. Open an issue first for anything beyond a small fix, so the change can be discussed.
+2. Keep a pull request to one change, with tests for it.
+3. Add a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md) for anything users would notice.
+
+## Releasing
+
+Maintainers release from GitHub:
+
+1. Set the version in `src/octoxlabs_cli/_version.py` and move the `Unreleased` changelog entries under it.
+2. Merge to `main`.
+3. Publish a GitHub release tagged `v<version>`, such as `v0.1.0`. The release workflow builds the package and
+   publishes it to PyPI through Trusted Publishing, after a maintainer approves the `pypi` environment.
