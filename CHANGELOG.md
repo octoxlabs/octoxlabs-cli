@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `octoxlabs settings users`: list, create, change and delete the users who sign in to the platform. A new user
+  gets the password read by `--password-stdin`, signs in through LDAP with `--ldap`, or gets a random password,
+  shown once.
+- `octoxlabs settings groups`: list, create, change and delete groups, with their members, permissions and
+  adapters.
+- `octoxlabs settings permissions list`: the permissions groups can grant.
+
+### Changed
+
+- Errors name the fields a request was refused for, such as `password: This password is too short.`
+
 ### Fixed
 
 - `octoxlabs upgrade` runs pip without its cache. Right after a release, pip could read an old copy of the

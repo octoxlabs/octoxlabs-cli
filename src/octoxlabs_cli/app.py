@@ -14,7 +14,17 @@ from typer.core import TyperGroup
 
 from octoxlabs_cli import inventories
 from octoxlabs_cli._version import __version__
-from octoxlabs_cli.commands import contexts, devices, discoveries, inventory, ping, queries, upgrade, whoami
+from octoxlabs_cli.commands import (
+    contexts,
+    devices,
+    discoveries,
+    inventory,
+    ping,
+    queries,
+    settings,
+    upgrade,
+    whoami,
+)
 from octoxlabs_cli.env import (
     ENV_DEBUG,
     ENV_NO_TOKEN_CACHE,
@@ -98,6 +108,7 @@ for spec in inventories.SPECS:
         app.add_typer(inventory.inventory_app(spec), name=alias, hidden=True)
 app.add_typer(queries.app)
 app.add_typer(contexts.tags_app)
+app.add_typer(settings.app)
 
 
 def _check_timeout(value: float | None) -> float | None:

@@ -256,6 +256,30 @@ octoxlabs queries delete 68d3dcf0-d6fd
 `queries list` leaves out the temporary queries the platform saves on its own; `--temporary` lists those instead.
 Commands that delete ask first at a terminal; scripts and agents pass `--yes`.
 
+## Settings
+
+`octoxlabs settings` manages the platform's users, the groups that grant normal users their permissions and adapters,
+and the permissions groups can grant. Users are named by id or username, groups by id or name, adapters by slug or
+name, and permissions as `app.codename`:
+
+```shell
+octoxlabs settings users list --role normal
+octoxlabs settings users create jdoe --email jdoe@example.com --first-name John --last-name Doe --group SOC
+printf '%s' "$PASSWORD" | octoxlabs settings users create asmith ... --password-stdin
+octoxlabs settings users create bsmith ... --ldap
+octoxlabs settings users update jdoe --add-group Analysts --remove-group SOC
+octoxlabs settings users update jdoe --deactivate
+
+octoxlabs settings groups get SOC
+octoxlabs settings groups create Analysts --permission users.view_devices --permission cases.view_case
+octoxlabs settings groups update Analysts --add-user jdoe --add-adapter aws-ec2
+octoxlabs settings permissions list --search device
+```
+
+A user created without `--password-stdin` or `--ldap` gets a random password, shown once in the result. An API token
+creates users inactive: an administrator activates them in the web interface. Making administrators, activating
+users, and changing the username, email or password a user signs in with are done there too.
+
 ## Lists
 
 List commands show the first 20 records. `--limit N` shows up to N, `--page P` shows the P-th page of `--limit`
