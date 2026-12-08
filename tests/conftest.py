@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 import responses
+import typer.rich_utils
 from typer.testing import CliRunner, Result
 
 from octoxlabs_cli.app import _StderrHandler, app
@@ -33,7 +34,7 @@ def make_jwt(expires_in: float = 900, **claims: Any) -> str:
 
 @pytest.fixture(autouse=True)
 def environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Start every test without Octox Labs settings, and with the token cache in a temporary directory."""
+    """Start every test without Octox Labs or colour settings, and with the token cache in a temporary directory."""
     for name in (
         "OCTOXLABS_URL",
         "OCTOXLABS_TOKEN",
@@ -43,9 +44,23 @@ def environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         "OCTOXLABS_DEBUG",
         "OCTOXLABS_TIMEOUT",
         "OCTOXLABS_NO_UPDATE_CHECK",
+        # Rich reads these when it writes; they would add colour codes to the output tests read.
+        "FORCE_COLOR",
+        "TTY_COMPATIBLE",
+        "TTY_INTERACTIVE",
     ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+
+
+@pytest.fixture(autouse=True)
+def plain_usage_errors(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep Typer's usage errors free of colour codes on CI.
+
+    Typer decides at import time to colour its output when GITHUB_ACTIONS, FORCE_COLOR or PY_COLORS is set, which
+    would split the words tests look for.
+    """
+    monkeypatch.setattr(typer.rich_utils, "FORCE_TERMINAL", None)
 
 
 @pytest.fixture(autouse=True)
