@@ -132,6 +132,18 @@ def test_list_filters_by_status(mocked: responses.RequestsMock) -> None:
     assert result.stderr == ""
 
 
+@pytest.mark.usefixtures("token_exchange")
+@pytest.mark.parametrize(("option", "value"), [("--full", "false"), ("--selected", "true")])
+def test_list_filters_by_kind(mocked: responses.RequestsMock, option: str, value: str) -> None:
+    mocked.get(
+        DISCOVERIES_URL,
+        match=[matchers.query_param_matcher({"page": "1", "size": "20", "is_adapterized": value})],
+        json={"count": 0, "results": []},
+    )
+    result = run("discoveries", "list", option)
+    assert result.exit_code == 0, result.stderr
+
+
 @pytest.mark.parametrize(
     ("args", "message"),
     [

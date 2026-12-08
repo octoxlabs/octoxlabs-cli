@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - `-v`, a short form of `--version`.
+- `discoveries list --full` and `--selected`: only discoveries of every connection, or only those of selected ones.
 
 ### Fixed
 

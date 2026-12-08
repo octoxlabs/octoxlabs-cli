@@ -148,6 +148,7 @@ A discovery fetches assets from the adapters' connections and builds the invento
 ```shell
 octoxlabs discoveries list                        # the newest 20
 octoxlabs discoveries list --status running,pending
+octoxlabs discoveries list --full                 # only those of every connection
 octoxlabs discoveries last                        # the most recent, running or ended
 octoxlabs discoveries get 157
 

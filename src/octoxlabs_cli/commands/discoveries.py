@@ -78,6 +78,7 @@ WaitTimeoutOption = Annotated[
 
   octoxlabs discoveries list
   octoxlabs discoveries list --status running,pending
+  octoxlabs discoveries list --status done --full   # the ones searches can read
   octoxlabs discoveries list --all -o jsonl
 """,
 )
@@ -93,6 +94,15 @@ def list_discoveries(
             "statuses with commas.",
         ),
     ] = None,
+    full: Annotated[
+        bool | None,
+        typer.Option(
+            "--full/--selected",
+            show_default=False,
+            help="Only discoveries of every connection, which have an inventory of their own; or only those of "
+            "selected connections.",
+        ),
+    ] = None,
     limit: LimitOption = None,
     fetch_all: AllOption = False,
     output: OutputOption = None,
@@ -103,7 +113,11 @@ def list_discoveries(
     count = resolve_limit(limit, fetch_all)
     client = get_state(ctx).client
 
-    listing = Listing(lambda page, size: client.discoveries.list(statuses=statuses, page=page, size=size), limit=count)
+    adapterized = None if full is None else not full
+    listing = Listing(
+        lambda page, size: client.discoveries.list(statuses=statuses, adapterized=adapterized, page=page, size=size),
+        limit=count,
+    )
     shown = out.rows((record(discovery) for discovery in listing), COLUMNS)
     if count is not None:
         mention_more(out, listing.total, shown, "discoveries")

@@ -79,7 +79,7 @@ def _reading(discovery: int | None) -> Iterator[None]:
             error.message,
             exit_code=ExitCode.NOT_FOUND,
             hint=f"Only a discovery that is done and ran every connection can be read; discovery {discovery} may not "
-            "be one. Find one with: octoxlabs discoveries list --status done",
+            "be one. Find one with: octoxlabs discoveries list --status done --full",
         ) from error
 
 
