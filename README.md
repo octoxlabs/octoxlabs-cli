@@ -280,6 +280,32 @@ A user created without `--password-stdin` or `--ldap` gets a random password, sh
 creates users inactive: an administrator activates them in the web interface. Making administrators, activating
 users, and changing the username, email or password a user signs in with are done there too.
 
+The other settings:
+
+```shell
+octoxlabs settings system get                  # version, load, disk, Elasticsearch state
+octoxlabs settings license get
+octoxlabs settings license apply --file octox.license
+
+octoxlabs settings schedules list
+octoxlabs settings schedules create --at 04:00 --days weekdays
+octoxlabs settings schedules update 2 --every 6h --enable
+
+octoxlabs settings advanced update log_keep_days=30 mandatory_otp=true
+octoxlabs settings ldap get                    # read-only
+
+printf '%s' "$SMTP_PASSWORD" | octoxlabs settings smtp update --host mail.example.com --port 587 --tls \
+    --username octox --password-stdin
+octoxlabs settings smtp test --to soc@example.com
+octoxlabs settings syslog update --host logs.example.com --protocol tcp
+octoxlabs settings syslog test
+```
+
+Schedule times are in the server's time zone; a discovery runs every 15 or 30 minutes, or every 1 to 11 hours.
+`advanced update` takes the fields `advanced get` shows. The SMTP password is read only from standard input and never
+shown; the stored one is kept unless a new one is given, so give it again when moving to another mail server. The
+license key and text are never shown.
+
 ## Lists
 
 List commands show the first 20 records. `--limit N` shows up to N, `--page P` shows the P-th page of `--limit`

@@ -4,14 +4,25 @@ from __future__ import annotations
 
 import typer
 
-from octoxlabs_cli.commands.settings import groups, users
+from octoxlabs_cli.commands.settings import configurations, groups, schedules, system, users
 
 app = typer.Typer(
     name="settings",
-    help="Manage the platform: users, groups and permissions.",
+    help="Manage the platform: users and groups, discovery schedules, the license, and the advanced, LDAP, SMTP and "
+    "syslog configurations.",
     no_args_is_help=True,
     rich_markup_mode="rich",
 )
-app.add_typer(users.app)
-app.add_typer(groups.app)
-app.add_typer(groups.permissions_app)
+for group in (
+    users.app,
+    groups.app,
+    groups.permissions_app,
+    schedules.app,
+    system.system_app,
+    system.license_app,
+    configurations.advanced_app,
+    configurations.ldap_app,
+    configurations.smtp_app,
+    configurations.syslog_app,
+):
+    app.add_typer(group)

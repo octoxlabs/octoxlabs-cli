@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import secrets
 import string
-import sys
 from enum import StrEnum
 from typing import Annotated, Any
 
@@ -179,7 +178,7 @@ def create_user(
     password: str | None = None
     generated = False
     if password_stdin:
-        password = _read_password()
+        password = prompts.read_secret("Password", option="--password-stdin")
     elif not ldap:
         password, generated = generate_password(), True
     client = get_state(ctx).client
@@ -307,13 +306,3 @@ def generate_password(length: int = PASSWORD_LENGTH) -> str:
     characters += [secrets.choice(alphabet) for _ in range(length - len(characters))]
     secrets.SystemRandom().shuffle(characters)
     return "".join(characters)
-
-
-def _read_password() -> str:
-    if prompts.can_prompt():
-        password: str = typer.prompt("Password", hide_input=True, confirmation_prompt=True, err=True)
-    else:
-        password = sys.stdin.read().removesuffix("\n").removesuffix("\r")
-    if not password:
-        raise typer.BadParameter("the password is empty", param_hint="--password-stdin")
-    return password

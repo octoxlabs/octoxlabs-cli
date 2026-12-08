@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `octoxlabs settings system get` and `settings license get|apply`: the server's state, and its license.
+- `octoxlabs settings schedules`: list, create, change and delete when full discoveries run, with times of day,
+  intervals and day names such as `weekdays`.
+- `octoxlabs settings advanced get|update`: the advanced configuration, changed as `FIELD=VALUE`.
+- `octoxlabs settings ldap get`, and `settings smtp|syslog get|update|test`. `smtp update` warns when the host
+  changes but the stored password stays.
+
 ## [0.5.0.dev0] - 2026-12-09
 
 ### Added
