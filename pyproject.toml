@@ -12,7 +12,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "Octox Labs Development Team", email = "development@octoxlabs.com" }]
 requires-python = ">=3.11"
 dependencies = [
-    "octoxlabs>=1.0.0rc2,<2",
+    "octoxlabs>=1.0.0rc3,<2",
     "packaging>=24",
     "requests>=2.32,<3",
     "rich>=14",

@@ -1,14 +1,14 @@
 """Inventory commands, such as ``octoxlabs devices``: search the asset records of a discovery.
 
-Every inventory has the same commands; :func:`inventory_app` builds them from an :class:`InventorySpec`. Records are
-dynamic: their fields depend on the adapters and the field map of the installation, so JSON output passes them on as
-the server sends them, and tables flatten nested fields into dotted columns such as ``OS.Type``.
+Every inventory has the same commands; :func:`inventory_app` builds them from an
+:class:`~octoxlabs_cli.inventories.InventorySpec`. Records are dynamic: their fields depend on the adapters and the
+field map of the installation, so JSON output passes them on as the server sends them, and tables flatten nested
+fields into dotted columns such as ``OS.Type``.
 """
 
 # No "from __future__ import annotations": the commands are built in a function, and Typer must be able to resolve
 # annotations that refer to its arguments.
 
-import dataclasses
 import itertools
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
@@ -16,12 +16,13 @@ from typing import Annotated, Any, Final
 
 import typer
 from octoxlabs import NotFoundError, OctoxLabs
-from octoxlabs.models import Inventory
 from octoxlabs.resources.inventory import InventoryResource
 
 from octoxlabs_cli import inventories
 from octoxlabs_cli.commands._options import OutputOption
+from octoxlabs_cli.commands.contexts import record_notes_app, record_tags_app
 from octoxlabs_cli.errors import CLIError, ExitCode
+from octoxlabs_cli.inventories import InventorySpec
 from octoxlabs_cli.listing import AllOption, LimitOption, Listing, PageOption, choose_window, mention_more
 from octoxlabs_cli.output import Column, Output, OutputFormat
 from octoxlabs_cli.state import get_state
@@ -30,21 +31,6 @@ MAX_PAGED_RESULTS: Final = 50_000
 """Searches page through this many records at most; more are read with a scroll."""
 
 FIELD_COLUMNS = (Column("name", "Field"), Column("type", "Type"), Column("has_keyword", "Exact match"))
-
-
-@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
-class InventorySpec:
-    """How an inventory appears on the command line."""
-
-    inventory: Inventory
-    name: str
-    """The command group and the plural noun, such as ``devices``."""
-    record_id: str
-    """What identifies a record, for ``get``, such as ``HOSTNAME``."""
-    record_id_help: str
-    example_query: str
-    example_fields: tuple[str, ...]
-    example_id: str
 
 
 def flatten(record: Mapping[str, Any], prefix: str = "") -> dict[str, Any]:
@@ -305,6 +291,8 @@ Fields with an exact match can be compared whole, as in {spec.example_query}.
             FIELD_COLUMNS,
         )
 
+    app.add_typer(record_tags_app(spec))
+    app.add_typer(record_notes_app(spec))
     return app
 
 
@@ -341,14 +329,3 @@ class _FieldWatch:
         if not self._records:
             return []
         return [field for field in self._fields if field not in self._found]
-
-
-DEVICES = InventorySpec(
-    inventory=Inventory.DEVICE,
-    name="devices",
-    record_id="HOSTNAME",
-    record_id_help="The device's hostname.",
-    example_query="OS.Type = Windows",
-    example_fields=("Hostname", "OS.Type", "IpAddresses"),
-    example_id="web-01",
-)

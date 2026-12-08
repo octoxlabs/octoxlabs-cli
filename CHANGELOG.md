@@ -9,11 +9,17 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - `-v`, a short form of `--version`.
+- `devices tags add` and `remove`, and `devices notes get`, `set` and `delete`: tags and notes of records.
+- `octoxlabs tags`: `list`, `get`, `create`, `update` and `delete` tags.
 - `octoxlabs queries`: `list`, `get`, `create`, `update` and `delete` saved queries.
 - `--query-id` for `devices search` and `devices count`: search with a saved query.
 - `--page` for lists: the P-th page of `--limit` records.
 - `pqc`, the web interface's name for the cryptography inventory, wherever an inventory is named.
 - `discoveries list --full` and `--selected`: only discoveries of every connection, or only those of selected ones.
+
+### Changed
+
+- Needs `octoxlabs` 1.0.0rc3 or later, for tags and notes.
 
 ### Fixed
 

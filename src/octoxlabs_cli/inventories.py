@@ -1,7 +1,8 @@
-"""The names the command line gives the inventories, such as ``devices``."""
+"""The inventories on the command line: their names, such as ``devices``, and how their commands describe them."""
 
 from __future__ import annotations
 
+import dataclasses
 from typing import Final
 
 import typer
@@ -44,3 +45,29 @@ def parse(name: str | None) -> Inventory | None:
         raise typer.BadParameter(
             f"unknown inventory {name}; use {', '.join(NAMES)}", param_hint="--inventory"
         ) from None
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class InventorySpec:
+    """How an inventory appears on the command line."""
+
+    inventory: Inventory
+    name: str
+    """The command group and the plural noun, such as ``devices``."""
+    record_id: str
+    """What identifies a record, for ``get``, such as ``HOSTNAME``."""
+    record_id_help: str
+    example_query: str
+    example_fields: tuple[str, ...]
+    example_id: str
+
+
+DEVICES = InventorySpec(
+    inventory=Inventory.DEVICE,
+    name="devices",
+    record_id="HOSTNAME",
+    record_id_help="The device's hostname.",
+    example_query="OS.Type = Windows",
+    example_fields=("Hostname", "OS.Type", "IpAddresses"),
+    example_id="web-01",
+)

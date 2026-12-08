@@ -184,6 +184,23 @@ The fields of a record depend on the adapters and the field map of the installat
 as the server sends them; tables flatten nested fields into columns such as `OS.Type`. A field given to `--field`
 that no record has is named in a warning on standard error.
 
+### Tags and notes
+
+```shell
+octoxlabs devices tags add web-01 web-02 --tag prod      # creates the tag if devices has none
+octoxlabs devices tags remove web-02 --tag prod
+octoxlabs devices notes set web-01 "Decommission in Q1"  # replaces the note it has
+octoxlabs devices notes get web-01
+octoxlabs devices notes delete web-01
+
+octoxlabs tags list --inventory devices
+octoxlabs tags update 7 --name production --expires 2027-06-30
+octoxlabs tags delete 7                                  # and takes it off every record
+```
+
+Records show tags and notes in their `Tags` and `Note` fields a few seconds later. A record that matches a saved
+query with a tag keeps the tag after `tags remove`.
+
 ## Saved queries
 
 Every inventory keeps its saved queries in one list. `--query-id` searches with the text of a saved query; a query
