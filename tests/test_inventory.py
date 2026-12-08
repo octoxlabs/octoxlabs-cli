@@ -48,7 +48,7 @@ def test_search_writes_the_records_as_the_server_sent_them(mocked: responses.Req
 
     assert result.exit_code == 0, result.stderr
     assert json.loads(result.stdout) == records
-    assert result.stderr == f"Showing {DEFAULT_LIMIT} of 30 devices. Use --limit N or --all to see more.\n"
+    assert result.stderr == f"Showing {DEFAULT_LIMIT} of 30 devices. Use --page 2, --limit N or --all to see more.\n"
 
 
 @pytest.mark.usefixtures("token_exchange")
@@ -183,7 +183,28 @@ def test_a_limit_beyond_paging_scrolls_and_counts(
 
     assert result.exit_code == 0, result.stderr
     assert len(result.stdout.splitlines()) == 3
-    assert result.stderr == "Showing 3 of 5 devices. Use --limit N or --all to see more.\n"
+    assert result.stderr == "Showing 3 of 5 devices. Use --page 2, --limit N or --all to see more.\n"
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_a_page_of_records(mocked: responses.RequestsMock) -> None:
+    mocked.post(
+        DEVICES_URL,
+        match=[matchers.json_params_matcher(search_body(page=3, size=10))],
+        json={"count": 78, "results": [device(number) for number in range(21, 31)]},
+    )
+
+    result = run("devices", "search", "--page", "3", "--limit", "10")
+
+    assert result.exit_code == 0, result.stderr
+    assert json.loads(result.stdout)[0]["Hostname"] == "web-21"
+    assert result.stderr == "Showing 21-30 of 78 devices. Use --page 4 to see more.\n"
+
+
+def test_pages_stop_where_paging_does() -> None:
+    result = run("devices", "search", "--page", "101", "--limit", "500")
+    assert result.exit_code == ExitCode.USAGE
+    assert "pages reach only the first 50,000 records" in " ".join(result.stderr.split())
 
 
 def test_limit_and_all_together_are_a_usage_error() -> None:

@@ -22,7 +22,7 @@ from octoxlabs.resources.inventory import InventoryResource
 from octoxlabs_cli import inventories
 from octoxlabs_cli.commands._options import OutputOption
 from octoxlabs_cli.errors import CLIError, ExitCode
-from octoxlabs_cli.listing import AllOption, LimitOption, Listing, mention_more, resolve_limit
+from octoxlabs_cli.listing import AllOption, LimitOption, Listing, PageOption, choose_window, mention_more
 from octoxlabs_cli.output import Column, Output, OutputFormat
 from octoxlabs_cli.state import get_state
 
@@ -185,6 +185,7 @@ def inventory_app(spec: InventorySpec) -> typer.Typer:
   octoxlabs {spec.name} search
   octoxlabs {spec.name} search '{spec.example_query}'
   octoxlabs {spec.name} search '{spec.example_query}' -f {fields_example} --limit 100
+  octoxlabs {spec.name} search '{spec.example_query}' --page 3
   octoxlabs {spec.name} search --query-id 68d3dcf0-d6fd
   octoxlabs {spec.name} search --all -o jsonl > {spec.name}.jsonl
 
@@ -199,12 +200,19 @@ List the fields with: octoxlabs {spec.name} fields
         sort: SortOption = None,
         discovery: DiscoveryOption = None,
         limit: LimitOption = None,
+        page_number: PageOption = None,
         fetch_all: AllOption = False,
         output: OutputOption = None,
     ) -> None:
         """Search the records that match a query."""
         out = Output.choose(output)
-        count = resolve_limit(limit, fetch_all)
+        window = choose_window(limit, fetch_all, page_number)
+        count = window.limit
+        if window.page > 1 and window.offset + (count or 0) > MAX_PAGED_RESULTS:
+            raise typer.BadParameter(
+                f"pages reach only the first {MAX_PAGED_RESULTS:,} records; use --all to read beyond them",
+                param_hint="--page",
+            )
         fields = _split(field)
         ordering = _split(sort)
         inventory = resource(ctx)
@@ -217,7 +225,7 @@ List the fields with: octoxlabs {spec.name} fields
                 lambda page, size: inventory.search(
                     query, fields=fields, ordering=ordering, page=page, size=size, discovery_id=discovery
                 ),
-                limit=count,
+                window,
             )
             records = listing
         else:
@@ -228,9 +236,9 @@ List the fields with: octoxlabs {spec.name} fields
         with _reading(discovery):
             shown = _write(out, seen.watch(records), fields)
             if listing is not None:
-                mention_more(out, listing.total, shown, spec.name)
+                mention_more(out, listing.total, shown, spec.name, window)
             elif count is not None and shown == count:
-                mention_more(out, inventory.count(query, discovery_id=discovery), shown, spec.name)
+                mention_more(out, inventory.count(query, discovery_id=discovery), shown, spec.name, window)
         for missing in seen.missing():
             out.warning(f"No record has the field {missing}. List the fields with: octoxlabs {spec.name} fields")
 

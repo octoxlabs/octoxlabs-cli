@@ -82,7 +82,7 @@ def test_list_filters(mocked: responses.RequestsMock) -> None:
 
     assert result.exit_code == 0, result.stderr
     assert json.loads(result.stdout.splitlines()[0])["inventory"] == "vulnerabilities"
-    assert result.stderr == "Showing 5 of 9 queries. Use --limit N or --all to see more.\n"
+    assert result.stderr == "Showing 5 of 9 queries. Use --page 2, --limit N or --all to see more.\n"
 
 
 @pytest.mark.usefixtures("token_exchange")
@@ -95,6 +95,17 @@ def test_list_all(mocked: responses.RequestsMock) -> None:
     result = run("queries", "list", "--all", "-o", "jsonl")
     assert result.exit_code == 0, result.stderr
     assert result.stderr == ""
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_pqc_names_the_cryptography_inventory(mocked: responses.RequestsMock) -> None:
+    mocked.get(
+        QUERIES_URL,
+        match=[matchers.query_param_matcher({"page": "1", "size": "20", "temporary": "false", "type": "14"})],
+        json={"count": 0, "results": []},
+    )
+    result = run("queries", "list", "--inventory", "PQC")
+    assert result.exit_code == 0, result.stderr
 
 
 def test_an_unknown_inventory_is_a_usage_error() -> None:

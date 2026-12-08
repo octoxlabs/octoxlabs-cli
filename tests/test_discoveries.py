@@ -65,7 +65,9 @@ def test_list_shows_the_first_records_and_says_there_are_more(mocked: responses.
         "ended_at": "2026-12-07T16:30:52+03:00",
         "is_adapterized": False,
     }
-    assert result.stderr == f"Showing {DEFAULT_LIMIT} of 141 discoveries. Use --limit N or --all to see more.\n"
+    assert (
+        result.stderr == f"Showing {DEFAULT_LIMIT} of 141 discoveries. Use --page 2, --limit N or --all to see more.\n"
+    )
 
 
 @pytest.mark.usefixtures("token_exchange")

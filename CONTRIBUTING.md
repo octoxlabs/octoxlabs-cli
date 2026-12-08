@@ -43,7 +43,7 @@ These keep the CLI predictable for scripts and AI agents. A change that breaks o
   file can be added as one more source.
 - Secrets have no command-line option, and never appear in output or logs.
 - Every command has a docstring and examples in its `--help`.
-- List commands take `--limit` and `--all` from `octoxlabs_cli.listing`, fetch pages as they write records, and say
+- List commands take `--limit`, `--page` and `--all` from `octoxlabs_cli.listing`, fetch pages as they write records, and say
   on standard error when a list is cut short.
 - Inventory commands are built by `octoxlabs_cli.commands.inventory.inventory_app` from an `InventorySpec`; add an
   inventory there rather than writing its commands again. Records are dynamic: JSON passes them on unchanged.

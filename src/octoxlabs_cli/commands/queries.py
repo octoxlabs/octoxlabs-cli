@@ -9,7 +9,7 @@ from octoxlabs.models import Query
 
 from octoxlabs_cli import inventories
 from octoxlabs_cli.commands._options import OutputOption
-from octoxlabs_cli.listing import AllOption, LimitOption, Listing, mention_more, resolve_limit
+from octoxlabs_cli.listing import AllOption, LimitOption, Listing, PageOption, choose_window, mention_more
 from octoxlabs_cli.output import Column, Output
 from octoxlabs_cli.prompts import confirm
 from octoxlabs_cli.state import get_state
@@ -107,24 +107,24 @@ def list_queries(
         typer.Option("--temporary", help="Show the temporary queries the platform saved on its own instead."),
     ] = False,
     limit: LimitOption = None,
+    page_number: PageOption = None,
     fetch_all: AllOption = False,
     output: OutputOption = None,
 ) -> None:
     """List saved queries, the newest first: public ones and the user's own."""
     out = Output.choose(output)
     kind = inventories.parse(inventory)
-    count = resolve_limit(limit, fetch_all)
+    window = choose_window(limit, fetch_all, page_number)
     client = get_state(ctx).client
 
     listing = Listing(
         lambda page, size: client.queries.list(
             search=search, inventory=kind, temporary=temporary, page=page, size=size
         ),
-        limit=count,
+        window,
     )
     shown = out.rows((record(query) for query in listing), COLUMNS)
-    if count is not None:
-        mention_more(out, listing.total, shown, "queries")
+    mention_more(out, listing.total, shown, "queries", window)
 
 
 @app.command("get", epilog="[bold]Examples[/bold]\n\n  octoxlabs queries get 68d3dcf0-d6fd\n")

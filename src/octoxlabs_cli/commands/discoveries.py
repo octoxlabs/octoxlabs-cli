@@ -10,7 +10,7 @@ from octoxlabs.models import Discovery, DiscoveryStatus
 
 from octoxlabs_cli.commands._options import OutputOption
 from octoxlabs_cli.errors import CLIError, ExitCode
-from octoxlabs_cli.listing import AllOption, LimitOption, Listing, mention_more, resolve_limit
+from octoxlabs_cli.listing import AllOption, LimitOption, Listing, PageOption, choose_window, mention_more
 from octoxlabs_cli.output import Column, Output
 from octoxlabs_cli.settings import parse_seconds
 from octoxlabs_cli.state import get_state
@@ -104,23 +104,23 @@ def list_discoveries(
         ),
     ] = None,
     limit: LimitOption = None,
+    page_number: PageOption = None,
     fetch_all: AllOption = False,
     output: OutputOption = None,
 ) -> None:
     """List discoveries, the newest first."""
     out = Output.choose(output)
     statuses = _parse_statuses(status)
-    count = resolve_limit(limit, fetch_all)
+    window = choose_window(limit, fetch_all, page_number)
     client = get_state(ctx).client
 
     adapterized = None if full is None else not full
     listing = Listing(
         lambda page, size: client.discoveries.list(statuses=statuses, adapterized=adapterized, page=page, size=size),
-        limit=count,
+        window,
     )
     shown = out.rows((record(discovery) for discovery in listing), COLUMNS)
-    if count is not None:
-        mention_more(out, listing.total, shown, "discoveries")
+    mention_more(out, listing.total, shown, "discoveries", window)
 
 
 def _parse_statuses(values: list[str] | None) -> list[DiscoveryStatus] | None:

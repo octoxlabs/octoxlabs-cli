@@ -23,6 +23,8 @@ NAMES: Final[dict[str, Inventory]] = {
     "data": Inventory.DATA,
     "cryptographies": Inventory.CRYPTOGRAPHY,
 }
+ALIASES: Final[dict[str, str]] = {"pqc": "cryptographies"}
+"""Other names for some inventories, such as the one the web interface shows."""
 _BY_INVENTORY: Final = {inventory: name for name, inventory in NAMES.items()}
 
 
@@ -36,7 +38,8 @@ def parse(name: str | None) -> Inventory | None:
     if name is None:
         return None
     try:
-        return NAMES[name.strip().lower()]
+        key = name.strip().lower()
+        return NAMES[ALIASES.get(key, key)]
     except KeyError:
         raise typer.BadParameter(
             f"unknown inventory {name}; use {', '.join(NAMES)}", param_hint="--inventory"

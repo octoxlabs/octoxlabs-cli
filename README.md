@@ -190,7 +190,7 @@ Every inventory keeps its saved queries in one list. `--query-id` searches with 
 given as well narrows it down:
 
 ```shell
-octoxlabs queries list --inventory devices
+octoxlabs queries list --inventory devices          # or users, vulnerabilities, pqc, ...
 octoxlabs devices search --query-id 68d3dcf0-d6fd
 octoxlabs devices count --query-id 68d3dcf0-d6fd 'OS.Type = Windows'
 
@@ -204,14 +204,18 @@ Commands that delete ask first at a terminal; scripts and agents pass `--yes`.
 
 ## Lists
 
-List commands show the first 20 records. `--limit N` shows up to N, and `--all` shows every one; records are fetched
-page by page as they are written, so `--all -o jsonl` streams any number of them. When a list is cut short, a line
-on standard error says how many there are in all:
+List commands show the first 20 records. `--limit N` shows up to N, `--page P` shows the P-th page of `--limit`
+records, and `--all` shows every one; records are fetched page by page as they are written, so `--all -o jsonl`
+streams any number of them. A line on standard error says where the records shown sit among all of them:
 
 ```text
 $ octoxlabs discoveries list -o json > discoveries.json
-Showing 20 of 141 discoveries. Use --limit N or --all to see more.
+Showing 20 of 141 discoveries. Use --page 2, --limit N or --all to see more.
+$ octoxlabs discoveries list --page 2 -o json > discoveries.json
+Showing 21-40 of 141 discoveries. Use --page 3 to see more.
 ```
+
+Inventory searches page through the first 50,000 records of a result; `--all` reads beyond them.
 
 ## Exit codes
 
