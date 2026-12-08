@@ -68,7 +68,7 @@ class Listing(Generic[T]):
             page_number += 1
 
 
-def mention_more(out: Output, listing: Listing[T], shown: int, noun: str) -> None:
+def mention_more(out: Output, total: int | None, shown: int, noun: str) -> None:
     """Say on standard error that the list was cut short, so that people and agents know to ask for more."""
-    if listing.total is not None and shown < listing.total:
-        out.message(f"Showing {shown} of {listing.total} {noun}. Use --limit N or --all to see more.")
+    if total is not None and shown < total:
+        out.message(f"Showing {shown} of {total} {noun}. Use --limit N or --all to see more.")

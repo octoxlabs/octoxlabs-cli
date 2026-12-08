@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - `octoxlabs whoami`: the user the API token acts as, with its role, groups and permissions.
+- `octoxlabs devices`: `search`, `count`, `get` and `fields`, for the device inventory.
 - `--timeout` and `OCTOXLABS_TIMEOUT`: how long to wait for the server.
 - `octoxlabs upgrade`: upgrade the CLI the way it was installed, or only look for a new version with `--check`.
 - A notice at the end of a command when a new version is out, at a terminal only, checked at most once a day.

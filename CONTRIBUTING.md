@@ -45,6 +45,8 @@ These keep the CLI predictable for scripts and AI agents. A change that breaks o
 - Every command has a docstring and examples in its `--help`.
 - List commands take `--limit` and `--all` from `octoxlabs_cli.listing`, fetch pages as they write records, and say
   on standard error when a list is cut short.
+- Inventory commands are built by `octoxlabs_cli.commands.inventory.inventory_app` from an `InventorySpec`; add an
+  inventory there rather than writing its commands again. Records are dynamic: JSON passes them on unchanged.
 - Commands that wait for a job show progress only at a terminal, and end with exit code 11 when the job failed and 12
   when the wait timed out.
 

@@ -163,6 +163,24 @@ code says how it ended: 0 when it is `done`, 11 when it ended with an `error`, a
 first; the discovery goes on running on the server either way. At a terminal, a progress line shows on standard
 error while waiting.
 
+## Devices
+
+Searches read the inventory of the most recent completed discovery, or of another one with `--discovery ID`. A query
+is written in the Octox Labs query language, as in the web interface, and quoted as one argument.
+
+```shell
+octoxlabs devices search 'OS.Type = Windows'
+octoxlabs devices search 'OS.Type = Windows' -f Hostname,IpAddresses --sort=-LastSeen --limit 100
+octoxlabs devices search --all -o jsonl > devices.jsonl
+octoxlabs devices count 'OS.Type = Windows'
+octoxlabs devices get web-01                      # by hostname, with every field
+octoxlabs devices fields                          # the fields a query and --field can use
+```
+
+The fields of a record depend on the adapters and the field map of the installation. JSON output passes records on
+as the server sends them; tables flatten nested fields into columns such as `OS.Type`. A field given to `--field`
+that no record has is named in a warning on standard error.
+
 ## Lists
 
 List commands show the first 20 records. `--limit N` shows up to N, and `--all` shows every one; records are fetched

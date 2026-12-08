@@ -106,7 +106,7 @@ def list_discoveries(
     listing = Listing(lambda page, size: client.discoveries.list(statuses=statuses, page=page, size=size), limit=count)
     shown = out.rows((record(discovery) for discovery in listing), COLUMNS)
     if count is not None:
-        mention_more(out, listing, shown, "discoveries")
+        mention_more(out, listing.total, shown, "discoveries")
 
 
 def _parse_statuses(values: list[str] | None) -> list[DiscoveryStatus] | None:

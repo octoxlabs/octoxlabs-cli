@@ -1,0 +1,281 @@
+"""Inventory commands, such as ``octoxlabs devices``: search the asset records of a discovery.
+
+Every inventory has the same commands; :func:`inventory_app` builds them from an :class:`InventorySpec`. Records are
+dynamic: their fields depend on the adapters and the field map of the installation, so JSON output passes them on as
+the server sends them, and tables flatten nested fields into dotted columns such as ``OS.Type``.
+"""
+
+# No "from __future__ import annotations": the commands are built in a function, and Typer must be able to resolve
+# annotations that refer to its arguments.
+
+import dataclasses
+import itertools
+from collections.abc import Iterable, Iterator, Mapping
+from typing import Annotated, Any, Final
+
+import typer
+from octoxlabs.models import Inventory
+from octoxlabs.resources.inventory import InventoryResource
+
+from octoxlabs_cli.commands._options import OutputOption
+from octoxlabs_cli.listing import AllOption, LimitOption, Listing, mention_more, resolve_limit
+from octoxlabs_cli.output import Column, Output, OutputFormat
+from octoxlabs_cli.state import get_state
+
+MAX_PAGED_RESULTS: Final = 50_000
+"""Searches page through this many records at most; more are read with a scroll."""
+
+FIELD_COLUMNS = (Column("name", "Field"), Column("type", "Type"), Column("has_keyword", "Exact match"))
+
+
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class InventorySpec:
+    """How an inventory appears on the command line."""
+
+    inventory: Inventory
+    name: str
+    """The command group and the plural noun, such as ``devices``."""
+    record_id: str
+    """What identifies a record, for ``get``, such as ``HOSTNAME``."""
+    record_id_help: str
+    example_query: str
+    example_fields: tuple[str, ...]
+    example_id: str
+
+
+def flatten(record: Mapping[str, Any], prefix: str = "") -> dict[str, Any]:
+    """Nested fields as dotted keys: ``{"OS": {"Type": "Linux"}}`` → ``{"OS.Type": "Linux"}``."""
+    flat: dict[str, Any] = {}
+    for key, value in record.items():
+        name = f"{prefix}{key}"
+        if isinstance(value, Mapping) and value:
+            flat.update(flatten(value, f"{name}."))
+        else:
+            flat[name] = value
+    return flat
+
+
+def has_field(record: Mapping[str, Any], field: str) -> bool:
+    """Whether a record holds a field, which may be dotted and nested, even if its value is empty."""
+    if field in record:
+        return True
+    head, _, rest = field.partition(".")
+    value = record.get(head)
+    return bool(rest) and isinstance(value, Mapping) and has_field(value, rest)
+
+
+def _split(values: list[str] | None) -> list[str]:
+    return [item.strip() for value in values or [] for item in value.split(",") if item.strip()]
+
+
+QueryArgument = Annotated[
+    str,
+    typer.Argument(
+        metavar="QUERY",
+        show_default=False,
+        help="A query in the Octox Labs query language, quoted as one argument. Empty matches every record.",
+    ),
+]
+FieldsOption = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--field",
+        "-f",
+        metavar="FIELD",
+        show_default=False,
+        help="A field to show, such as OS.Type. Repeat it, or separate fields with commas. The inventory's default "
+        "columns when omitted.",
+    ),
+]
+SortOption = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--sort",
+        metavar="FIELD",
+        show_default=False,
+        help="A field to sort by; prefix it with - for descending order, as in --sort=-LastSeen. Repeat it, or "
+        "separate fields with commas.",
+    ),
+]
+DiscoveryOption = Annotated[
+    int | None,
+    typer.Option(
+        "--discovery",
+        metavar="ID",
+        min=1,
+        show_default=False,
+        help="Read this completed discovery instead of the most recent one.",
+    ),
+]
+
+
+def inventory_app(spec: InventorySpec) -> typer.Typer:
+    """The command group of one inventory."""
+    app = typer.Typer(
+        name=spec.name,
+        help=f"Search the {spec.name} inventory. Searches read the most recent completed discovery.",
+        no_args_is_help=True,
+        rich_markup_mode="rich",
+    )
+    fields_example = ",".join(spec.example_fields)
+
+    def resource(ctx: typer.Context) -> InventoryResource:
+        return get_state(ctx).client.inventory[spec.inventory]
+
+    @app.command(
+        "search",
+        epilog=f"""[bold]Examples[/bold]
+
+  octoxlabs {spec.name} search
+  octoxlabs {spec.name} search '{spec.example_query}'
+  octoxlabs {spec.name} search '{spec.example_query}' -f {fields_example} --limit 100
+  octoxlabs {spec.name} search --all -o jsonl > {spec.name}.jsonl
+
+List the fields with: octoxlabs {spec.name} fields
+""",
+    )
+    def search(
+        ctx: typer.Context,
+        query: QueryArgument = "",
+        field: FieldsOption = None,
+        sort: SortOption = None,
+        discovery: DiscoveryOption = None,
+        limit: LimitOption = None,
+        fetch_all: AllOption = False,
+        output: OutputOption = None,
+    ) -> None:
+        """Search the records that match a query."""
+        out = Output.choose(output)
+        count = resolve_limit(limit, fetch_all)
+        fields = _split(field)
+        ordering = _split(sort)
+        inventory = resource(ctx)
+
+        listing: Listing[dict[str, Any]] | None = None
+        records: Iterable[dict[str, Any]]
+        if count is not None and count <= MAX_PAGED_RESULTS:
+            listing = Listing(
+                lambda page, size: inventory.search(
+                    query, fields=fields, ordering=ordering, page=page, size=size, discovery_id=discovery
+                ),
+                limit=count,
+            )
+            records = listing
+        else:
+            scroll = inventory.scroll(query, fields=fields, ordering=ordering, discovery_id=discovery)
+            records = scroll if count is None else itertools.islice(scroll, count)
+
+        seen = _FieldWatch(fields)
+        shown = _write(out, seen.watch(records), fields)
+        if listing is not None:
+            mention_more(out, listing.total, shown, spec.name)
+        elif count is not None and shown == count:
+            mention_more(out, inventory.count(query, discovery_id=discovery), shown, spec.name)
+        for missing in seen.missing():
+            out.warning(f"No record has the field {missing}. List the fields with: octoxlabs {spec.name} fields")
+
+    @app.command(
+        "count",
+        epilog=f"""[bold]Examples[/bold]
+
+  octoxlabs {spec.name} count
+  octoxlabs {spec.name} count '{spec.example_query}'
+""",
+    )
+    def count_records(
+        ctx: typer.Context,
+        query: QueryArgument = "",
+        discovery: DiscoveryOption = None,
+        output: OutputOption = None,
+    ) -> None:
+        """Count the records that match a query, without fetching them."""
+        out = Output.choose(output)
+        total = resource(ctx).count(query, discovery_id=discovery)
+        out.object({"count": total}, summary=f"{total} {spec.name}")
+
+    @app.command(
+        "get",
+        epilog=f"""[bold]Examples[/bold]
+
+  octoxlabs {spec.name} get {spec.example_id}
+  octoxlabs {spec.name} get {spec.example_id} -f {fields_example} -o json
+""",
+    )
+    def get_record(
+        ctx: typer.Context,
+        record_id: Annotated[str, typer.Argument(metavar=spec.record_id, help=spec.record_id_help)],
+        field: FieldsOption = None,
+        discovery: DiscoveryOption = None,
+        output: OutputOption = None,
+    ) -> None:
+        """Show one record, with every field unless --field picks some."""
+        out = Output.choose(output)
+        data = resource(ctx).get(record_id, fields=_split(field) or None, discovery_id=discovery)
+        out.object(flatten(data) if out.format is OutputFormat.TABLE else data)
+
+    @app.command(
+        "fields",
+        epilog=f"""[bold]Examples[/bold]
+
+  octoxlabs {spec.name} fields
+  octoxlabs {spec.name} fields -o json
+
+Fields with an exact match can be compared whole, as in {spec.example_query}.
+""",
+    )
+    def list_fields(ctx: typer.Context, output: OutputOption = None) -> None:
+        """List the fields that the records of this inventory can have."""
+        out = Output.choose(output)
+        fields = sorted(resource(ctx).fields().values(), key=lambda info: info.name.lower())
+        out.rows(
+            ({"name": info.name, "type": info.value_type, "has_keyword": info.has_keyword} for info in fields),
+            FIELD_COLUMNS,
+        )
+
+    return app
+
+
+def _write(out: Output, records: Iterable[dict[str, Any]], fields: list[str]) -> int:
+    """Write the records: as the server sent them in JSON, flattened into columns in a table."""
+    if out.format is not OutputFormat.TABLE:
+        return out.rows(records, ())
+    rows = [flatten(record) for record in records]
+    keys = list(dict.fromkeys(key for row in rows for key in row))
+    # Requested fields come first, in their order; a nested one, such as OS, as its flattened parts.
+    names: dict[str, None] = {}
+    for field in fields:
+        names.update((key, None) for key in keys if key == field or key.startswith(f"{field}."))
+    names.update((key, None) for key in keys)
+    return out.rows(rows, [Column(name) for name in names or fields])
+
+
+class _FieldWatch:
+    """Notes which of the requested fields came back, to warn about names that match no field."""
+
+    def __init__(self, fields: list[str]) -> None:
+        self._fields = fields
+        self._found: set[str] = set()
+        self._records = 0
+
+    def watch(self, records: Iterable[dict[str, Any]]) -> Iterator[dict[str, Any]]:
+        for record in records:
+            self._records += 1
+            self._found.update(field for field in self._fields if has_field(record, field))
+            yield record
+
+    def missing(self) -> list[str]:
+        """The requested fields that no record had; none when there were no records to tell by."""
+        if not self._records:
+            return []
+        return [field for field in self._fields if field not in self._found]
+
+
+DEVICES = InventorySpec(
+    inventory=Inventory.DEVICE,
+    name="devices",
+    record_id="HOSTNAME",
+    record_id_help="The device's hostname.",
+    example_query="OS.Type = Windows",
+    example_fields=("Hostname", "OS.Type", "IpAddresses"),
+    example_id="web-01",
+)
