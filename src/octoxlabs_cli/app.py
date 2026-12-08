@@ -13,7 +13,7 @@ from octoxlabs import OctoxLabsError
 from typer.core import TyperGroup
 
 from octoxlabs_cli._version import __version__
-from octoxlabs_cli.commands import discoveries, inventory, ping, upgrade, whoami
+from octoxlabs_cli.commands import discoveries, inventory, ping, queries, upgrade, whoami
 from octoxlabs_cli.env import (
     ENV_DEBUG,
     ENV_NO_TOKEN_CACHE,
@@ -88,6 +88,7 @@ app.command(epilog=whoami.EPILOG)(whoami.whoami)
 app.command(epilog=upgrade.EPILOG)(upgrade.upgrade)
 app.add_typer(discoveries.app)
 app.add_typer(inventory.inventory_app(inventory.DEVICES))
+app.add_typer(queries.app)
 
 
 def _check_timeout(value: float | None) -> float | None:

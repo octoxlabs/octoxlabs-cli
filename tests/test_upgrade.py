@@ -11,7 +11,7 @@ from unittest import mock
 import pytest
 from packaging.version import Version
 
-from octoxlabs_cli import updates
+from octoxlabs_cli import prompts, updates
 from octoxlabs_cli.commands import upgrade
 from octoxlabs_cli.errors import ExitCode
 from octoxlabs_cli.updates import CheckCache, Installation, InstallMethod, UpdateCheckError
@@ -156,7 +156,7 @@ def test_upgrade_asks_first_at_a_terminal(
     versions: Any, subprocess_run: mock.Mock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     versions("0.1.0", "0.2.0")
-    monkeypatch.setattr(upgrade, "_can_prompt", lambda: True)
+    monkeypatch.setattr(prompts, "can_prompt", lambda: True)
 
     declined = run("upgrade", stdin="n\n")
     accepted = run("upgrade", stdin="y\n")
@@ -219,5 +219,5 @@ def test_pypi_cannot_be_reached(versions: Any) -> None:
 
 
 def test_can_prompt_follows_standard_input(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("octoxlabs_cli.commands.upgrade.sys.stdin", mock.Mock(**{"isatty.return_value": True}))
-    assert upgrade._can_prompt() is True
+    monkeypatch.setattr("octoxlabs_cli.prompts.sys.stdin", mock.Mock(**{"isatty.return_value": True}))
+    assert prompts.can_prompt() is True

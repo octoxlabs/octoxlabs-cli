@@ -13,6 +13,7 @@ import typer
 from octoxlabs_cli.commands._options import OutputOption
 from octoxlabs_cli.errors import CLIError, ExitCode
 from octoxlabs_cli.output import Output
+from octoxlabs_cli.prompts import confirm
 from octoxlabs_cli.state import get_state
 from octoxlabs_cli.updates import (
     PACKAGE,
@@ -75,10 +76,12 @@ def upgrade(
             "automatically",
             hint=f"Upgrade it with: {command}",
         )
-    if not yes:
-        if not _can_prompt():
-            raise CLIError("Upgrading needs a confirmation", exit_code=ExitCode.USAGE, hint="Pass --yes to upgrade.")
-        typer.confirm(f"Upgrade {PACKAGE} from {current} to {latest} by running '{command}'?", abort=True, err=True)
+    confirm(
+        f"Upgrade {PACKAGE} from {current} to {latest} by running '{command}'?",
+        yes=yes,
+        action="Upgrading",
+        hint="Pass --yes to upgrade.",
+    )
 
     out.message(f"Running: {command}")
     try:
@@ -100,7 +103,3 @@ def upgrade(
         {**result, "upgraded": True, "installed": str(installed) if installed else None},
         summary=f"Upgraded {PACKAGE} from {current} to {upgraded_to}",
     )
-
-
-def _can_prompt() -> bool:
-    return sys.stdin.isatty()

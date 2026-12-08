@@ -15,10 +15,11 @@ from contextlib import contextmanager
 from typing import Annotated, Any, Final
 
 import typer
-from octoxlabs import NotFoundError
+from octoxlabs import NotFoundError, OctoxLabs
 from octoxlabs.models import Inventory
 from octoxlabs.resources.inventory import InventoryResource
 
+from octoxlabs_cli import inventories
 from octoxlabs_cli.commands._options import OutputOption
 from octoxlabs_cli.errors import CLIError, ExitCode
 from octoxlabs_cli.listing import AllOption, LimitOption, Listing, mention_more, resolve_limit
@@ -83,6 +84,31 @@ def _reading(discovery: int | None) -> Iterator[None]:
         ) from error
 
 
+def _with_saved_query(client: OctoxLabs, spec: InventorySpec, query: str, query_id: str | None) -> str:
+    """The query to send: QUERY, the saved query, or both."""
+    if query_id is None:
+        return query
+    try:
+        saved = client.queries.get(query_id)
+    except NotFoundError as error:
+        raise CLIError(
+            f"No saved query has the id {query_id}",
+            exit_code=ExitCode.NOT_FOUND,
+            hint=f"List them with: octoxlabs queries list --inventory {spec.name}",
+        ) from error
+    if saved.inventory is not spec.inventory:
+        name = inventories.name_of(saved.inventory)
+        searches = f"the {name} inventory" if name else "an inventory this version of the CLI does not know"
+        raise CLIError(
+            f"The saved query {saved.name} ({saved.id}) searches {searches}, not {spec.name}",
+            exit_code=ExitCode.USAGE,
+            hint=f"Search with it with: octoxlabs {name} search --query-id {saved.id}" if name else None,
+        )
+    # The query language refers to a saved query by id, so changes to it apply to every search that names it.
+    reference = f"Query is {saved.id}"
+    return f"{reference} AND ({query})" if query.strip() else reference
+
+
 def _split(values: list[str] | None) -> list[str]:
     return [item.strip() for value in values or [] for item in value.split(",") if item.strip()]
 
@@ -114,6 +140,16 @@ SortOption = Annotated[
         show_default=False,
         help="A field to sort by; prefix it with - for descending order, as in --sort=-LastSeen. Repeat it, or "
         "separate fields with commas.",
+    ),
+]
+QueryIdOption = Annotated[
+    str | None,
+    typer.Option(
+        "--query-id",
+        "-q",
+        metavar="ID",
+        show_default=False,
+        help="Search with this saved query of the inventory. With QUERY too, records must match both.",
     ),
 ]
 DiscoveryOption = Annotated[
@@ -149,6 +185,7 @@ def inventory_app(spec: InventorySpec) -> typer.Typer:
   octoxlabs {spec.name} search
   octoxlabs {spec.name} search '{spec.example_query}'
   octoxlabs {spec.name} search '{spec.example_query}' -f {fields_example} --limit 100
+  octoxlabs {spec.name} search --query-id 68d3dcf0-d6fd
   octoxlabs {spec.name} search --all -o jsonl > {spec.name}.jsonl
 
 List the fields with: octoxlabs {spec.name} fields
@@ -157,6 +194,7 @@ List the fields with: octoxlabs {spec.name} fields
     def search(
         ctx: typer.Context,
         query: QueryArgument = "",
+        query_id: QueryIdOption = None,
         field: FieldsOption = None,
         sort: SortOption = None,
         discovery: DiscoveryOption = None,
@@ -170,6 +208,7 @@ List the fields with: octoxlabs {spec.name} fields
         fields = _split(field)
         ordering = _split(sort)
         inventory = resource(ctx)
+        query = _with_saved_query(get_state(ctx).client, spec, query, query_id)
 
         listing: Listing[dict[str, Any]] | None = None
         records: Iterable[dict[str, Any]]
@@ -201,16 +240,19 @@ List the fields with: octoxlabs {spec.name} fields
 
   octoxlabs {spec.name} count
   octoxlabs {spec.name} count '{spec.example_query}'
+  octoxlabs {spec.name} count --query-id 68d3dcf0-d6fd
 """,
     )
     def count_records(
         ctx: typer.Context,
         query: QueryArgument = "",
+        query_id: QueryIdOption = None,
         discovery: DiscoveryOption = None,
         output: OutputOption = None,
     ) -> None:
         """Count the records that match a query, without fetching them."""
         out = Output.choose(output)
+        query = _with_saved_query(get_state(ctx).client, spec, query, query_id)
         with _reading(discovery):
             total = resource(ctx).count(query, discovery_id=discovery)
         out.object({"count": total}, summary=f"{total} {spec.name}")

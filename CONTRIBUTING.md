@@ -47,6 +47,8 @@ These keep the CLI predictable for scripts and AI agents. A change that breaks o
   on standard error when a list is cut short.
 - Inventory commands are built by `octoxlabs_cli.commands.inventory.inventory_app` from an `InventorySpec`; add an
   inventory there rather than writing its commands again. Records are dynamic: JSON passes them on unchanged.
+- Commands that delete, or change what cannot be changed back, ask through `octoxlabs_cli.prompts.confirm`: at a
+  terminal they ask, and without one they need `--yes`.
 - Commands that wait for a job show progress only at a terminal, and end with exit code 11 when the job failed and 12
   when the wait timed out.
 

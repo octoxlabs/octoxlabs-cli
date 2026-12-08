@@ -174,6 +174,7 @@ is written in the Octox Labs query language, as in the web interface, and quoted
 octoxlabs devices search 'OS.Type = Windows'
 octoxlabs devices search 'OS.Type = Windows' -f Hostname,IpAddresses --sort=-LastSeen --limit 100
 octoxlabs devices search --all -o jsonl > devices.jsonl
+octoxlabs devices search --query-id 68d3dcf0-d6fd   # with a saved query
 octoxlabs devices count 'OS.Type = Windows'
 octoxlabs devices get web-01                      # by hostname, with every field
 octoxlabs devices fields                          # the fields a query and --field can use
@@ -182,6 +183,23 @@ octoxlabs devices fields                          # the fields a query and --fie
 The fields of a record depend on the adapters and the field map of the installation. JSON output passes records on
 as the server sends them; tables flatten nested fields into columns such as `OS.Type`. A field given to `--field`
 that no record has is named in a warning on standard error.
+
+## Saved queries
+
+Every inventory keeps its saved queries in one list. Search with one by its id; a query given as well narrows it down:
+
+```shell
+octoxlabs queries list --inventory devices
+octoxlabs devices search --query-id 68d3dcf0-d6fd
+octoxlabs devices count --query-id 68d3dcf0-d6fd 'OS.Type = Windows'
+
+octoxlabs queries create --name "Windows servers" --text "OS.Type = Windows AND Category = Server"
+octoxlabs queries update 68d3dcf0-d6fd --text "OS.Type = Windows" --private
+octoxlabs queries delete 68d3dcf0-d6fd
+```
+
+`queries list` leaves out the temporary queries the platform saves on its own; `--temporary` lists those instead.
+Commands that delete ask first at a terminal; scripts and agents pass `--yes`.
 
 ## Lists
 
