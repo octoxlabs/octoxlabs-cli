@@ -76,16 +76,19 @@ def detect_installation(*, prerelease: bool) -> Installation:
         return Installation(method=InstallMethod.SOURCE, command=("git", "pull"), automatic=False)
 
     prefix = Path(sys.prefix)
+    # pip keeps the package index in its HTTP cache, and can serve a copy older than a release for a while: an
+    # upgrade right after a release would then stay on the old version. --no-cache-dir reads the index afresh.
+    pip_options = ("--pre", "--no-cache-dir") if prerelease else ("--no-cache-dir",)
     # Windows keeps the running octoxlabs.exe locked, so an upgrade could not replace it.
     automatic = not _WINDOWS
     if prefix.name == PACKAGE and prefix.parent.name == "venvs":  # $PIPX_HOME/venvs/octoxlabs-cli
-        command = ("pipx", "upgrade", PACKAGE, *(("--pip-args=--pre",) if prerelease else ()))
+        command = ("pipx", "upgrade", PACKAGE, f"--pip-args={' '.join(pip_options)}")
         return Installation(method=InstallMethod.PIPX, command=command, automatic=automatic)
     if prefix.name == PACKAGE and prefix.parent.name == "tools" and "uv" in prefix.parts:  # uv/tools/octoxlabs-cli
         command = ("uv", "tool", "upgrade", PACKAGE, *(("--prerelease", "allow") if prerelease else ()))
         return Installation(method=InstallMethod.UV, command=command, automatic=automatic)
 
-    pip = (sys.executable, "-m", "pip", "install", "--upgrade", PACKAGE, *(("--pre",) if prerelease else ()))
+    pip = (sys.executable, "-m", "pip", "install", "--upgrade", PACKAGE, *pip_options)
     if sys.prefix != sys.base_prefix:
         return Installation(method=InstallMethod.VIRTUALENV, command=pip, automatic=automatic)
     # The system's or the user's Python: changing it could break packages the operating system relies on.

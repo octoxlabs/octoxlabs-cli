@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `octoxlabs upgrade` runs pip without its cache. Right after a release, pip could read an old copy of the
+  package index from its cache and stay on the installed version.
+
 ## [0.4.0.dev0] - 2026-12-08
 
 ### Added

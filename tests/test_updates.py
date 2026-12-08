@@ -57,13 +57,18 @@ def test_pipx_installation(installed: Any) -> None:
     installation = detect_installation(prerelease=False)
 
     assert installation.method is InstallMethod.PIPX
-    assert installation.command == ("pipx", "upgrade", "octoxlabs-cli")
+    assert installation.command == ("pipx", "upgrade", "octoxlabs-cli", "--pip-args=--no-cache-dir")
     assert installation.automatic
 
 
 def test_pipx_installation_of_a_prerelease(installed: Any) -> None:
     installed("/home/me/.local/share/pipx/venvs/octoxlabs-cli")
-    assert detect_installation(prerelease=True).command == ("pipx", "upgrade", "octoxlabs-cli", "--pip-args=--pre")
+    assert detect_installation(prerelease=True).command == (
+        "pipx",
+        "upgrade",
+        "octoxlabs-cli",
+        "--pip-args=--pre --no-cache-dir",
+    )
 
 
 def test_uv_installation(installed: Any) -> None:
@@ -82,7 +87,15 @@ def test_virtualenv_installation(installed: Any) -> None:
     installation = detect_installation(prerelease=False)
 
     assert installation.method is InstallMethod.VIRTUALENV
-    assert installation.command == (sys.executable, "-m", "pip", "install", "--upgrade", "octoxlabs-cli")
+    assert installation.command == (
+        sys.executable,
+        "-m",
+        "pip",
+        "install",
+        "--upgrade",
+        "octoxlabs-cli",
+        "--no-cache-dir",
+    )
     assert installation.automatic
 
 
@@ -92,7 +105,7 @@ def test_system_installation_is_not_upgraded_automatically(installed: Any) -> No
     installation = detect_installation(prerelease=True)
 
     assert installation.method is InstallMethod.OTHER
-    assert installation.command[-1] == "--pre"
+    assert installation.command[-2:] == ("--pre", "--no-cache-dir")
     assert not installation.automatic
 
 
