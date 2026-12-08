@@ -295,3 +295,27 @@ def test_flatten() -> None:
 )
 def test_has_field(field: str, expected: bool) -> None:
     assert has_field(device(1), field) is expected
+
+
+@pytest.mark.usefixtures("token_exchange")
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("devices", "search", "--discovery", "159"),
+        ("devices", "count", "--discovery", "159"),
+        ("devices", "get", "web-01", "--discovery", "159"),
+    ],
+)
+def test_a_discovery_without_an_inventory(mocked: responses.RequestsMock, args: tuple[str, ...]) -> None:
+    mocked.post(DEVICES_URL, status=404, json={"detail": "No Discovery matches the given query."})
+    mocked.post(f"{DEVICES_URL}/web-01", status=404, json={"detail": "No Discovery matches the given query."})
+    mocked.assert_all_requests_are_fired = False
+
+    result = run(*args)
+
+    assert result.exit_code == ExitCode.NOT_FOUND
+    assert result.stdout == ""
+    assert result.stderr.startswith(
+        "Error: No Discovery matches the given query.\nHint: Only a discovery that is done"
+    )
+    assert "discovery 159 may not be one" in " ".join(result.stderr.split())

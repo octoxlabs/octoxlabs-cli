@@ -165,7 +165,8 @@ error while waiting.
 
 ## Devices
 
-Searches read the inventory of the most recent completed discovery, or of another one with `--discovery ID`. A query
+Searches read the inventory of the most recent completed discovery, or of another one with `--discovery ID`. Only a
+discovery that ran every connection has an inventory: one started with `-c` updates the inventory before it. A query
 is written in the Octox Labs query language, as in the web interface, and quoted as one argument.
 
 ```shell

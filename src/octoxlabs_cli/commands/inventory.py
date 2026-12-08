@@ -11,13 +11,16 @@ the server sends them, and tables flatten nested fields into dotted columns such
 import dataclasses
 import itertools
 from collections.abc import Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from typing import Annotated, Any, Final
 
 import typer
+from octoxlabs import NotFoundError
 from octoxlabs.models import Inventory
 from octoxlabs.resources.inventory import InventoryResource
 
 from octoxlabs_cli.commands._options import OutputOption
+from octoxlabs_cli.errors import CLIError, ExitCode
 from octoxlabs_cli.listing import AllOption, LimitOption, Listing, mention_more, resolve_limit
 from octoxlabs_cli.output import Column, Output, OutputFormat
 from octoxlabs_cli.state import get_state
@@ -64,6 +67,22 @@ def has_field(record: Mapping[str, Any], field: str) -> bool:
     return bool(rest) and isinstance(value, Mapping) and has_field(value, rest)
 
 
+@contextmanager
+def _reading(discovery: int | None) -> Iterator[None]:
+    """Explain a not-found error when a discovery was chosen: not every discovery has an inventory to read."""
+    try:
+        yield
+    except NotFoundError as error:
+        if discovery is None:
+            raise
+        raise CLIError(
+            error.message,
+            exit_code=ExitCode.NOT_FOUND,
+            hint=f"Only a discovery that is done and ran every connection can be read; discovery {discovery} may not "
+            "be one. Find one with: octoxlabs discoveries list --status done",
+        ) from error
+
+
 def _split(values: list[str] | None) -> list[str]:
     return [item.strip() for value in values or [] for item in value.split(",") if item.strip()]
 
@@ -104,7 +123,8 @@ DiscoveryOption = Annotated[
         metavar="ID",
         min=1,
         show_default=False,
-        help="Read this completed discovery instead of the most recent one.",
+        help="Read this discovery instead of the most recent one. It must be done and have run every connection: a "
+        "discovery of selected connections updates the inventory of the full one before it.",
     ),
 ]
 
@@ -166,11 +186,12 @@ List the fields with: octoxlabs {spec.name} fields
             records = scroll if count is None else itertools.islice(scroll, count)
 
         seen = _FieldWatch(fields)
-        shown = _write(out, seen.watch(records), fields)
-        if listing is not None:
-            mention_more(out, listing.total, shown, spec.name)
-        elif count is not None and shown == count:
-            mention_more(out, inventory.count(query, discovery_id=discovery), shown, spec.name)
+        with _reading(discovery):
+            shown = _write(out, seen.watch(records), fields)
+            if listing is not None:
+                mention_more(out, listing.total, shown, spec.name)
+            elif count is not None and shown == count:
+                mention_more(out, inventory.count(query, discovery_id=discovery), shown, spec.name)
         for missing in seen.missing():
             out.warning(f"No record has the field {missing}. List the fields with: octoxlabs {spec.name} fields")
 
@@ -190,7 +211,8 @@ List the fields with: octoxlabs {spec.name} fields
     ) -> None:
         """Count the records that match a query, without fetching them."""
         out = Output.choose(output)
-        total = resource(ctx).count(query, discovery_id=discovery)
+        with _reading(discovery):
+            total = resource(ctx).count(query, discovery_id=discovery)
         out.object({"count": total}, summary=f"{total} {spec.name}")
 
     @app.command(
@@ -210,7 +232,8 @@ List the fields with: octoxlabs {spec.name} fields
     ) -> None:
         """Show one record, with every field unless --field picks some."""
         out = Output.choose(output)
-        data = resource(ctx).get(record_id, fields=_split(field) or None, discovery_id=discovery)
+        with _reading(discovery):
+            data = resource(ctx).get(record_id, fields=_split(field) or None, discovery_id=discovery)
         out.object(flatten(data) if out.format is OutputFormat.TABLE else data)
 
     @app.command(

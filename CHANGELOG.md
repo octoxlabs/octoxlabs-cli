@@ -14,6 +14,8 @@ All notable changes to this project are documented here. The format follows
 
 - `octoxlabs upgrade` checks the version installed after the upgrade, and fails when it did not change, as when
   pip runs before PyPI's index lists a new release.
+- `--discovery` with a discovery that has no inventory, such as one of selected connections, says which discoveries
+  can be read.
 
 ## [0.2.0.dev0] - 2026-12-08
 
