@@ -20,6 +20,7 @@ from octoxlabs_cli.updates import (
     UpdateCheckError,
     current_version,
     detect_installation,
+    installed_version,
     latest_version,
 )
 
@@ -87,7 +88,18 @@ def upgrade(
         raise CLIError(f"Could not run '{command}': {error}", hint=f"Upgrade it with: {command}") from error
     if completed.returncode != 0:
         raise CLIError(f"'{command}' failed with exit code {completed.returncode}")
-    out.object({**result, "upgraded": True}, summary=f"Upgraded {PACKAGE} from {current} to {latest}")
+    installed = installed_version()
+    if installed is not None and not installed > current:
+        # The tool can succeed without upgrading, as pip does while PyPI's index lags behind a new release.
+        raise CLIError(
+            f"'{command}' finished, but {PACKAGE} is still {installed}",
+            hint="PyPI can take a few minutes to serve a new version to installers. Try again later.",
+        )
+    upgraded_to = installed or latest
+    out.object(
+        {**result, "upgraded": True, "installed": str(installed) if installed else None},
+        summary=f"Upgraded {PACKAGE} from {current} to {upgraded_to}",
+    )
 
 
 def _can_prompt() -> bool:

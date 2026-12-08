@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import subprocess
 import sys
 import tempfile
 import threading
@@ -127,6 +128,21 @@ def latest_version(*, prerelease: bool, timeout: float) -> Version:
     if not versions:
         raise UpdateCheckError(f"PyPI lists no release of {PACKAGE}")
     return max(versions)
+
+
+def installed_version() -> Version | None:
+    """The version installed now for this Python, or ``None`` if it cannot be read.
+
+    It is read by a new process: the running one still has the version it started with.
+    """
+    script = f"import importlib.metadata as m; print(m.version({PACKAGE!r}))"
+    try:
+        completed = subprocess.run(  # noqa: S603 - fixed argv
+            [sys.executable, "-c", script], capture_output=True, text=True, timeout=30, check=False
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return _version(completed.stdout.strip()) if completed.returncode == 0 else None
 
 
 def _version(text: Any) -> Version | None:

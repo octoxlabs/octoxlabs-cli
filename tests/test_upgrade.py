@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -10,6 +11,7 @@ from unittest import mock
 import pytest
 from packaging.version import Version
 
+from octoxlabs_cli import updates
 from octoxlabs_cli.commands import upgrade
 from octoxlabs_cli.errors import ExitCode
 from octoxlabs_cli.updates import CheckCache, Installation, InstallMethod, UpdateCheckError
@@ -27,8 +29,13 @@ SYSTEM = Installation(
 def versions(monkeypatch: pytest.MonkeyPatch) -> Any:
     """Set the running version, the newest one on PyPI, and how the CLI was installed."""
 
-    def set_versions(current: str, latest: str | Exception, installation: Installation = PIPX) -> None:
+    def set_versions(
+        current: str, latest: str | Exception, installation: Installation = PIPX, installed: str | None = ""
+    ) -> None:
+        """``installed`` is the version found after upgrading: ``latest`` unless given, ``None`` if unreadable."""
         monkeypatch.setattr(upgrade, "current_version", lambda: Version(current))
+        after = installed if installed != "" else (latest if isinstance(latest, str) else current)
+        monkeypatch.setattr(upgrade, "installed_version", lambda: Version(after) if after else None)
         monkeypatch.setattr(upgrade, "detect_installation", lambda prerelease: installation)
         if isinstance(latest, Exception):
             monkeypatch.setattr(upgrade, "latest_version", mock.Mock(side_effect=latest))
@@ -87,8 +94,55 @@ def test_upgrade_runs_the_installation_command(versions: Any, subprocess_run: mo
 
     assert result.exit_code == 0
     assert json.loads(result.stdout)["upgraded"] is True
+    assert json.loads(result.stdout)["installed"] == "0.2.0"
     assert "Running: pipx upgrade octoxlabs-cli" in result.stderr
     assert subprocess_run.call_args.args[0] == ("pipx", "upgrade", "octoxlabs-cli")
+
+
+def test_an_upgrade_that_changed_nothing_fails(versions: Any, subprocess_run: mock.Mock) -> None:
+    versions("0.1.0", "0.2.0", installed="0.1.0")
+
+    result = run("upgrade", "--yes", "-o", "json")
+
+    assert result.exit_code == ExitCode.ERROR
+    assert result.stdout == ""
+    assert "'pipx upgrade octoxlabs-cli' finished, but octoxlabs-cli is still 0.1.0" in result.stderr
+    assert "Try again later." in result.stderr
+
+
+def test_an_upgrade_whose_result_cannot_be_read(versions: Any, subprocess_run: mock.Mock) -> None:
+    versions("0.1.0", "0.2.0", installed=None)
+
+    result = run("upgrade", "--yes", "-o", "table")
+
+    assert result.exit_code == 0, result.stderr
+    assert result.stdout == "Upgraded octoxlabs-cli from 0.1.0 to 0.2.0\n"
+
+
+def test_installed_version_reads_a_new_process(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[list[str]] = []
+
+    def fake_run(argv: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        calls.append(argv)
+        return subprocess.CompletedProcess(argv, 0, stdout="0.3.0\n")
+
+    monkeypatch.setattr("octoxlabs_cli.updates.subprocess.run", fake_run)
+    assert updates.installed_version() == Version("0.3.0")
+    assert calls[0][0] == sys.executable
+
+
+@pytest.mark.parametrize(
+    "outcome",
+    [
+        subprocess.CompletedProcess([], 1, stdout=""),
+        subprocess.CompletedProcess([], 0, stdout="not a version\n"),
+        OSError("no python"),
+        subprocess.TimeoutExpired("python", 30),
+    ],
+)
+def test_installed_version_unknown(monkeypatch: pytest.MonkeyPatch, outcome: Any) -> None:
+    monkeypatch.setattr("octoxlabs_cli.updates.subprocess.run", mock.Mock(side_effect=[outcome]))
+    assert updates.installed_version() is None
 
 
 def test_upgrade_records_the_check(versions: Any, tmp_path: Path) -> None:
