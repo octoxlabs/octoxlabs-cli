@@ -13,8 +13,8 @@ The CLI is built on the [Octox Labs Python SDK](https://github.com/octoxlabs/py-
 that do the same thing: `octoxlabs`, and `octox` for short.
 
 > [!NOTE]
-> The CLI is in early development: this release checks the connection to an instance. Commands for the inventories
-> and the other resources come next.
+> The CLI is in early development: it checks the connection to an instance and runs discoveries. Commands for the
+> inventories and the other resources come next.
 
 ## Installation
 
@@ -135,6 +135,39 @@ octoxlabs ping -o json
 }
 ```
 
+## Discoveries
+
+A discovery fetches assets from the adapters' connections and builds the inventories from them.
+
+```shell
+octoxlabs discoveries list                        # the newest 20
+octoxlabs discoveries list --status running,pending
+octoxlabs discoveries last                        # the most recent, running or ended
+octoxlabs discoveries get 157
+
+octoxlabs discoveries start                       # every enabled connection
+octoxlabs discoveries start -c 12 -c 15           # only these connections
+octoxlabs discoveries start --wait                # and wait for it to finish
+octoxlabs discoveries wait 158 --wait-timeout 3600
+```
+
+A discovery started while another one runs waits with the `pending` status. `--wait` and `discoveries wait` check the
+status every 10 seconds (`--interval`) until the discovery ends, then write it like `discoveries get` does. The exit
+code says how it ended: 0 when it is `done`, 11 when it ended with an `error`, and 12 when `--wait-timeout` ran out
+first; the discovery goes on running on the server either way. At a terminal, a progress line shows on standard
+error while waiting.
+
+## Lists
+
+List commands show the first 20 records. `--limit N` shows up to N, and `--all` shows every one; records are fetched
+page by page as they are written, so `--all -o jsonl` streams any number of them. When a list is cut short, a line
+on standard error says how many there are in all:
+
+```text
+$ octoxlabs discoveries list -o json > discoveries.json
+Showing 20 of 141 discoveries. Use --limit N or --all to see more.
+```
+
 ## Exit codes
 
 Scripts and agents can tell failures apart by the exit code; the message on standard error says what went wrong and
@@ -153,6 +186,8 @@ usually how to fix it.
 | 8    | Bad request: the server rejected the input, such as an invalid query     |
 | 9    | Rate limited: retry later                                                |
 | 10   | Server error                                                             |
+| 11   | Job failed: a job the command waited for, such as a discovery, ended with an error |
+| 12   | Wait timed out: the job did not finish in time, and goes on running      |
 | 130  | Interrupted with Ctrl-C                                                  |
 
 ```text

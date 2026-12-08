@@ -13,7 +13,7 @@ from octoxlabs import OctoxLabsError
 from typer.core import TyperGroup
 
 from octoxlabs_cli._version import __version__
-from octoxlabs_cli.commands import ping, upgrade
+from octoxlabs_cli.commands import discoveries, ping, upgrade
 from octoxlabs_cli.env import (
     ENV_DEBUG,
     ENV_NO_TOKEN_CACHE,
@@ -51,9 +51,9 @@ EPILOG = f"""[bold]Environment variables[/bold]
 [bold]Exit codes[/bold]
 
   0  success             5  authentication       10  server error
-  1  error               6  permission denied   130  interrupted
-  2  invalid usage       7  not found
-  3  configuration       8  bad request
+  1  error               6  permission denied    11  job failed
+  2  invalid usage       7  not found            12  wait timed out
+  3  configuration       8  bad request         130  interrupted
   4  connection          9  rate limited
 """
 
@@ -85,6 +85,7 @@ app = typer.Typer(
 )
 app.command(epilog=ping.EPILOG)(ping.ping)
 app.command(epilog=upgrade.EPILOG)(upgrade.upgrade)
+app.add_typer(discoveries.app)
 
 
 def _check_timeout(value: float | None) -> float | None:

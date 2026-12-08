@@ -10,7 +10,8 @@ from __future__ import annotations
 import dataclasses
 import json
 import sys
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from datetime import date, datetime
 from enum import Enum, StrEnum
 from typing import Any, TextIO
@@ -101,6 +102,18 @@ class Output:
             self._console().print(table)
         return len(materialized)
 
+    @contextmanager
+    def progress(self, text: str) -> Iterator[Progress]:
+        """Show a line of progress on standard error while the block runs, at a terminal only.
+
+        Programs reading the output get no progress lines; they get the result when the block is done.
+        """
+        if not self.stderr.isatty():
+            yield Progress()
+            return
+        with self._console(stderr=True).status(text) as status:
+            yield Progress(status.update)
+
     def message(self, text: str) -> None:
         """Tell the user something that is not a result."""
         self._console(stderr=True).print(text, markup=False, highlight=False)
@@ -126,6 +139,17 @@ class Output:
         self.stdout.write("\n")
 
 
+class Progress:
+    """The progress line of :meth:`Output.progress`; updating it does nothing when no line is shown."""
+
+    def __init__(self, show: Callable[[str], None] | None = None) -> None:
+        self._show = show
+
+    def update(self, text: str) -> None:
+        if self._show is not None:
+            self._show(text)
+
+
 def format_cell(value: Any) -> str:
     """Show a value in a table cell."""
     if value is None:
@@ -133,7 +157,9 @@ def format_cell(value: Any) -> str:
     if isinstance(value, bool):
         return "yes" if value else "no"
     if isinstance(value, datetime):
-        return value.isoformat(sep=" ", timespec="seconds")
+        # Tables are for people: local time, without the offset. JSON keeps the full timestamp.
+        local = value.astimezone() if value.tzinfo is not None else value
+        return local.strftime("%Y-%m-%d %H:%M:%S")
     if isinstance(value, Enum):
         return str(value.value)
     if isinstance(value, list | tuple | set | frozenset):

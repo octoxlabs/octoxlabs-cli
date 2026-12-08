@@ -24,6 +24,7 @@ from octoxlabs import (
     PermissionDeniedError,
     RateLimitError,
     ServerError,
+    WaitTimeoutError,
 )
 
 from octoxlabs_cli.env import ENV_TIMEOUT, ENV_TOKEN, ENV_URL, ENV_VERIFY_SSL
@@ -53,6 +54,10 @@ class ExitCode(IntEnum):
     """The server is limiting requests; retry later."""
     SERVER_ERROR = 10
     """The server failed to handle the request."""
+    JOB_FAILED = 11
+    """A job the command waited for, such as a discovery, finished with an error."""
+    WAIT_TIMEOUT = 12
+    """A job the command waited for did not finish in time; it goes on running on the server."""
     INTERRUPTED = 130
     """The command was interrupted with Ctrl-C."""
 
@@ -106,6 +111,8 @@ def describe(error: Exception, *, url: str | None = None) -> Failure:
         return Failure(str(error), ExitCode.CONFIGURATION, f"Set {ENV_URL} to the address of your instance.")
     if isinstance(error, APIConnectionError):
         return _describe_connection_error(error, urlsplit(url).netloc if url else "the server")
+    if isinstance(error, WaitTimeoutError):
+        return Failure(str(error), ExitCode.WAIT_TIMEOUT, "The job goes on running on the server.")
     if isinstance(error, PermissionDeniedError) and error.code == SESSION_ONLY:
         return Failure(
             "This action needs a browser session; API tokens cannot perform it, whatever the user's role",

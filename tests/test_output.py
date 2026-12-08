@@ -170,6 +170,31 @@ def test_format_cell(value: Any, expected: str) -> None:
     assert format_cell(value) == expected
 
 
+def test_format_cell_shows_aware_timestamps_in_local_time() -> None:
+    value = datetime(2026, 12, 7, 10, 30, 15, tzinfo=UTC)
+    assert format_cell(value) == value.astimezone().strftime("%Y-%m-%d %H:%M:%S")
+
+
+class Terminal(io.StringIO):
+    def isatty(self) -> bool:
+        return True
+
+
+def test_progress_is_shown_at_a_terminal() -> None:
+    stderr = Terminal()
+    out = Output(OutputFormat.JSON, stdout=io.StringIO(), stderr=stderr)
+    with out.progress("Discovery 7: waiting") as progress:
+        progress.update("Discovery 7: running, 40%")
+    assert "Discovery 7" in stderr.getvalue()
+
+
+def test_progress_is_silent_for_programs() -> None:
+    out, _, stderr = make_output(OutputFormat.JSON)
+    with out.progress("Discovery 7: waiting") as progress:
+        progress.update("Discovery 7: running, 40%")
+    assert stderr.getvalue() == ""
+
+
 def test_json_conversions() -> None:
     out, stdout, _ = make_output(OutputFormat.JSONL)
     out.object(

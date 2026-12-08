@@ -18,6 +18,7 @@ from octoxlabs import (
     PermissionDeniedError,
     RateLimitError,
     ServerError,
+    WaitTimeoutError,
 )
 
 from octoxlabs_cli.errors import SESSION_ONLY, CLIError, ExitCode, describe
@@ -90,6 +91,11 @@ def test_authentication_errors_point_at_the_token() -> None:
     hint = describe(api_error(AuthenticationError, 401)).hint
     assert hint is not None
     assert "OCTOXLABS_TOKEN" in hint
+
+
+def test_wait_timeouts() -> None:
+    failure = describe(WaitTimeoutError("Discovery 7 did not finish within 60 seconds", last=None))
+    assert (failure.exit_code, failure.hint) == (ExitCode.WAIT_TIMEOUT, "The job goes on running on the server.")
 
 
 def test_other_sdk_errors() -> None:

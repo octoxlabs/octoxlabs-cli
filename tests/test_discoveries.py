@@ -1,0 +1,258 @@
+from __future__ import annotations
+
+import json
+from typing import Any
+from unittest import mock
+
+import pytest
+import responses
+from responses import matchers
+
+from octoxlabs_cli.errors import ExitCode
+from octoxlabs_cli.listing import DEFAULT_LIMIT
+from octoxlabs_cli.output import Progress
+from tests.conftest import BASE_URL, run
+
+pytestmark = pytest.mark.usefixtures("configured")
+
+DISCOVERIES_URL = f"{BASE_URL}/discoveries/discoveries"
+
+
+def discovery(discovery_id: int, status: int = 2, progress: float = 100, **extra: Any) -> dict[str, Any]:
+    return {
+        "id": discovery_id,
+        "status": status,
+        "progress": progress,
+        "description": "Triggered connections.",
+        "create_time": "2026-12-07T16:21:24+03:00",
+        "start_time": "2026-12-07T16:21:24+03:00",
+        "end_time": "2026-12-07T16:30:52+03:00" if status in (2, 3) else None,
+        "is_adapterized": False,
+        **extra,
+    }
+
+
+def page(ids: range, count: int) -> dict[str, Any]:
+    return {"count": count, "results": [discovery(i) for i in ids]}
+
+
+@pytest.fixture(autouse=True)
+def no_sleep() -> Any:
+    with mock.patch("octoxlabs.resources.discoveries.time.sleep") as sleep:
+        yield sleep
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_list_shows_the_first_records_and_says_there_are_more(mocked: responses.RequestsMock) -> None:
+    mocked.get(
+        DISCOVERIES_URL,
+        match=[matchers.query_param_matcher({"page": "1", "size": str(DEFAULT_LIMIT)})],
+        json=page(range(100, 100 - DEFAULT_LIMIT, -1), 141),
+    )
+
+    result = run("discoveries", "list")
+
+    assert result.exit_code == 0, result.stderr
+    records = json.loads(result.stdout)
+    assert len(records) == DEFAULT_LIMIT
+    assert records[0] == {
+        "id": 100,
+        "status": "done",
+        "progress": 100.0,
+        "description": "Triggered connections.",
+        "created_at": "2026-12-07T16:21:24+03:00",
+        "started_at": "2026-12-07T16:21:24+03:00",
+        "ended_at": "2026-12-07T16:30:52+03:00",
+        "is_adapterized": False,
+    }
+    assert result.stderr == f"Showing {DEFAULT_LIMIT} of 141 discoveries. Use --limit N or --all to see more.\n"
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_list_with_a_limit_over_one_page(mocked: responses.RequestsMock, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("octoxlabs_cli.listing.PAGE_SIZE", 2)
+    mocked.get(
+        DISCOVERIES_URL,
+        match=[matchers.query_param_matcher({"page": "1", "size": "2"})],
+        json=page(range(9, 7, -1), 9),
+    )
+    mocked.get(
+        DISCOVERIES_URL,
+        match=[matchers.query_param_matcher({"page": "2", "size": "2"})],
+        json=page(range(7, 5, -1), 9),
+    )
+
+    result = run("discoveries", "list", "--limit", "3", "-o", "jsonl")
+
+    assert result.exit_code == 0, result.stderr
+    assert [json.loads(line)["id"] for line in result.stdout.splitlines()] == [9, 8, 7]
+    assert "Showing 3 of 9" in result.stderr
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_list_all_reads_every_page_and_says_nothing_more(
+    mocked: responses.RequestsMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("octoxlabs_cli.listing.PAGE_SIZE", 2)
+    mocked.get(
+        DISCOVERIES_URL,
+        match=[matchers.query_param_matcher({"page": "1", "size": "2"})],
+        json=page(range(3, 1, -1), 3),
+    )
+    mocked.get(
+        DISCOVERIES_URL,
+        match=[matchers.query_param_matcher({"page": "2", "size": "2"})],
+        json=page(range(1, 0, -1), 3),
+    )
+
+    result = run("discoveries", "list", "--all", "-o", "jsonl")
+
+    assert result.exit_code == 0, result.stderr
+    assert [json.loads(line)["id"] for line in result.stdout.splitlines()] == [3, 2, 1]
+    assert result.stderr == ""
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_list_stops_at_an_empty_page(mocked: responses.RequestsMock) -> None:
+    mocked.get(DISCOVERIES_URL, json={"count": 5, "results": []})
+    result = run("discoveries", "list", "--all")
+    assert result.exit_code == 0, result.stderr
+    assert json.loads(result.stdout) == []
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_list_filters_by_status(mocked: responses.RequestsMock) -> None:
+    mocked.get(
+        DISCOVERIES_URL,
+        match=[matchers.query_param_matcher({"page": "1", "size": "20", "status_in": "1,4,3"})],
+        json={"count": 0, "results": []},
+    )
+    result = run("discoveries", "list", "--status", "running, pending", "--status", "ERROR", "-o", "table")
+    assert result.exit_code == 0, result.stderr
+    assert result.stderr == ""
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (("--status", "bogus"), "unknown status bogus"),
+        (("--limit", "2", "--all"), "use either --limit or --all"),
+        (("--limit", "0"), "--limit"),
+    ],
+)
+def test_list_usage_errors(args: tuple[str, ...], message: str) -> None:
+    result = run("discoveries", "list", *args)
+    assert result.exit_code == ExitCode.USAGE
+    assert message in result.stderr
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_get(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{DISCOVERIES_URL}/7", json=discovery(7, status=3, progress=40))
+    result = run("discoveries", "get", "7")
+    assert result.exit_code == 0, result.stderr
+    assert json.loads(result.stdout)["status"] == "error"
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_get_an_unknown_status(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{DISCOVERIES_URL}/7", json=discovery(7, status=9))
+    result = run("discoveries", "get", "7")
+    assert json.loads(result.stdout)["status"] == "unknown_9"
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_last(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{BASE_URL}/discoveries/last", json=discovery(157, status=1, progress=37))
+    result = run("discoveries", "last", "-o", "table")
+    assert result.exit_code == 0, result.stderr
+    assert "running" in result.stdout
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_last_when_none_has_started(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{BASE_URL}/discoveries/last", json={"status": 4})
+    result = run("discoveries", "last")
+    assert result.exit_code == ExitCode.NOT_FOUND
+    assert "No discovery has started yet" in result.stderr
+    assert "octoxlabs discoveries start" in result.stderr
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_start_every_connection(mocked: responses.RequestsMock) -> None:
+    mocked.post(
+        DISCOVERIES_URL,
+        match=[matchers.json_params_matcher({})],
+        json=discovery(158, status=1, progress=0),
+        status=201,
+    )
+
+    result = run("discoveries", "start")
+
+    assert result.exit_code == 0, result.stderr
+    assert json.loads(result.stdout)["id"] == 158
+    assert "octoxlabs discoveries wait 158" in result.stderr
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_start_selected_connections_and_wait(mocked: responses.RequestsMock, no_sleep: mock.Mock) -> None:
+    mocked.post(
+        DISCOVERIES_URL,
+        match=[matchers.json_params_matcher({"adapterized_connections": [12, 15]})],
+        json=discovery(158, status=4, progress=0, is_adapterized=True),
+        status=201,
+    )
+    mocked.get(f"{DISCOVERIES_URL}/158", json=discovery(158, status=1, progress=50, is_adapterized=True))
+    mocked.get(f"{DISCOVERIES_URL}/158", json=discovery(158, status=2, is_adapterized=True))
+
+    result = run("discoveries", "start", "-c", "12", "--connection", "15", "--wait", "--interval", "5")
+
+    assert result.exit_code == 0, result.stderr
+    data = json.loads(result.stdout)
+    assert (data["id"], data["status"], data["is_adapterized"]) == (158, "done", True)
+    assert result.stderr == "Started discovery 158\n"
+    no_sleep.assert_called_once_with(5)
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_wait_for_a_discovery_that_fails(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{DISCOVERIES_URL}/7", json=discovery(7, status=3, progress=40))
+
+    result = run("discoveries", "wait", "7")
+
+    assert result.exit_code == ExitCode.JOB_FAILED
+    assert json.loads(result.stdout)["status"] == "error"
+    assert "Discovery 7 ended with the status error" in result.stderr
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_wait_runs_out_of_time(mocked: responses.RequestsMock, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = iter(range(100))
+    # The clock reads 0 when waiting starts, and 2 seconds later from then on.
+    monkeypatch.setattr("octoxlabs.resources.discoveries.time.monotonic", lambda: 0.0 if next(calls) == 0 else 2.0)
+    mocked.get(f"{DISCOVERIES_URL}/7", json=discovery(7, status=1, progress=10))
+
+    result = run("discoveries", "wait", "7", "--wait-timeout", "1")
+
+    assert result.exit_code == ExitCode.WAIT_TIMEOUT
+    assert result.stdout == ""
+    assert "octoxlabs discoveries wait 7" in result.stderr
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_wait_reports_progress(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{DISCOVERIES_URL}/7", json=discovery(7, status=1, progress=37))
+    mocked.get(f"{DISCOVERIES_URL}/7", json=discovery(7))
+    with mock.patch.object(Progress, "update", autospec=True) as update:
+        result = run("discoveries", "wait", "7")
+
+    assert result.exit_code == 0, result.stderr
+    assert [call.args[1] for call in update.call_args_list] == ["Discovery 7: running, 37%", "Discovery 7: done, 100%"]
+
+
+@pytest.mark.parametrize("option", ["--interval", "--wait-timeout"])
+@pytest.mark.parametrize("value", ["0", "-1", "nan"])
+def test_wait_rejects_seconds_that_are_not_positive(option: str, value: str) -> None:
+    result = run("discoveries", "wait", "7", option, value)
+    assert result.exit_code == ExitCode.USAGE
+    assert "seconds greater than" in result.stderr

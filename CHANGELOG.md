@@ -12,10 +12,15 @@ All notable changes to this project are documented here. The format follows
 - `octoxlabs upgrade`: upgrade the CLI the way it was installed, or only look for a new version with `--check`.
 - A notice at the end of a command when a new version is out, at a terminal only, checked at most once a day.
   `OCTOXLABS_NO_UPDATE_CHECK=true` turns it off.
+- `octoxlabs discoveries`: `list`, `get`, `last`, `start` and `wait`. `start --wait` and `wait` follow a discovery to
+  its end, with a progress line at a terminal.
+- `--limit` and `--all` for lists; a list cut short says on standard error how many records there are in all.
+- Exit codes 11, for a job that ended with an error, and 12, for a wait that timed out.
 
 ### Changed
 
 - A permission error says whether the user's role lacks the permission, or the action needs a browser session.
+- Tables show times in the local time zone, without the offset; JSON keeps the full timestamp.
 
 ## [0.1.0.dev0] - 2026-12-08
 
