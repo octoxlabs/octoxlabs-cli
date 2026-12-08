@@ -75,6 +75,12 @@ Connected to https://octox.example.com/api in 85 ms
 
 `OCTOXLABS_URL` is the address you open in the browser.
 
+To see which user the token acts as, with its role and groups:
+
+```shell
+octoxlabs whoami
+```
+
 ## Configuration
 
 Settings come from command-line options first, then from environment variables.

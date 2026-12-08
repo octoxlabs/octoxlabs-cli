@@ -13,7 +13,7 @@ from octoxlabs import OctoxLabsError
 from typer.core import TyperGroup
 
 from octoxlabs_cli._version import __version__
-from octoxlabs_cli.commands import discoveries, ping, upgrade
+from octoxlabs_cli.commands import discoveries, ping, upgrade, whoami
 from octoxlabs_cli.env import (
     ENV_DEBUG,
     ENV_NO_TOKEN_CACHE,
@@ -84,6 +84,7 @@ app = typer.Typer(
     context_settings={"help_option_names": ["-h", "--help"], "max_content_width": 120},
 )
 app.command(epilog=ping.EPILOG)(ping.ping)
+app.command(epilog=whoami.EPILOG)(whoami.whoami)
 app.command(epilog=upgrade.EPILOG)(upgrade.upgrade)
 app.add_typer(discoveries.app)
 
