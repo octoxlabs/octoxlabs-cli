@@ -27,8 +27,11 @@ from octoxlabs_cli.listing import AllOption, LimitOption, Listing, PageOption, c
 from octoxlabs_cli.output import Column, Output, OutputFormat
 from octoxlabs_cli.state import get_state
 
-MAX_PAGED_RESULTS: Final = 50_000
-"""Searches page through this many records at most; more are read with a scroll."""
+MAX_PAGED_RESULTS: Final = 10_000
+"""Searches page through this many records at most: --page stops there, and a larger --limit reads with a scroll.
+
+Deep pages are costly for the search engine; a scroll reads any number of records cheaply.
+"""
 
 FIELD_COLUMNS = (Column("name", "Field"), Column("type", "Type"), Column("has_keyword", "Exact match"))
 

@@ -201,10 +201,22 @@ def test_a_page_of_records(mocked: responses.RequestsMock) -> None:
     assert result.stderr == "Showing 21-30 of 78 devices. Use --page 4 to see more.\n"
 
 
-def test_pages_stop_where_paging_does() -> None:
-    result = run("devices", "search", "--page", "101", "--limit", "500")
+@pytest.mark.parametrize(("page", "limit"), [("21", "500"), ("501", "20")])
+def test_pages_stop_at_ten_thousand_records(page: str, limit: str) -> None:
+    result = run("devices", "search", "--page", page, "--limit", limit)
     assert result.exit_code == ExitCode.USAGE
-    assert "pages reach only the first 50,000 records" in " ".join(result.stderr.split())
+    assert "pages reach only the first 10,000 records" in " ".join(result.stderr.split())
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_the_last_page_within_ten_thousand_records(mocked: responses.RequestsMock) -> None:
+    mocked.post(
+        DEVICES_URL,
+        match=[matchers.json_params_matcher(search_body(page=20, size=500))],
+        json={"count": 12_000, "results": [device(1)] * 500},
+    )
+    result = run("devices", "search", "--page", "20", "--limit", "500")
+    assert result.exit_code == 0, result.stderr
 
 
 def test_limit_and_all_together_are_a_usage_error() -> None:

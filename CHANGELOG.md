@@ -13,7 +13,8 @@ All notable changes to this project are documented here. The format follows
 - `octoxlabs tags`: `list`, `get`, `create`, `update` and `delete` tags.
 - `octoxlabs queries`: `list`, `get`, `create`, `update` and `delete` saved queries.
 - `--query-id` for `devices search` and `devices count`: search with a saved query.
-- `--page` for lists: the P-th page of `--limit` records.
+- `--page` for lists: the P-th page of `--limit` records. Inventory searches page through their first 10,000 records;
+  `--all`, and a larger `--limit`, read beyond them with a scroll.
 - `pqc`, the web interface's name for the cryptography inventory, wherever an inventory is named.
 - `discoveries list --full` and `--selected`: only discoveries of every connection, or only those of selected ones.
 

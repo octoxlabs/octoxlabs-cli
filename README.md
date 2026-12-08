@@ -232,7 +232,7 @@ $ octoxlabs discoveries list --page 2 -o json > discoveries.json
 Showing 21-40 of 141 discoveries. Use --page 3 to see more.
 ```
 
-Inventory searches page through the first 50,000 records of a result; `--all` reads beyond them.
+`--page` reaches the first 10,000 records of an inventory search; `--all` reads any number of them.
 
 ## Exit codes
 
