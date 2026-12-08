@@ -88,7 +88,10 @@ app.command(epilog=ping.EPILOG)(ping.ping)
 app.command(epilog=whoami.EPILOG)(whoami.whoami)
 app.command(epilog=upgrade.EPILOG)(upgrade.upgrade)
 app.add_typer(discoveries.app)
-app.add_typer(inventory.inventory_app(inventories.DEVICES))
+for spec in inventories.SPECS:
+    app.add_typer(inventory.inventory_app(spec), rich_help_panel="Inventories")
+    for alias in spec.aliases:
+        app.add_typer(inventory.inventory_app(spec), name=alias, hidden=True)
 app.add_typer(queries.app)
 app.add_typer(contexts.tags_app)
 

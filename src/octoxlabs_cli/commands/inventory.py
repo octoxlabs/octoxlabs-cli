@@ -158,7 +158,8 @@ def inventory_app(spec: InventorySpec) -> typer.Typer:
     """The command group of one inventory."""
     app = typer.Typer(
         name=spec.name,
-        help=f"Search the {spec.name} inventory. Searches read the most recent completed discovery.",
+        help=f"Search the {spec.title or spec.name} inventory. Searches read the most recent completed discovery."
+        + "".join(f" Also: octoxlabs {alias}." for alias in spec.aliases),
         no_args_is_help=True,
         rich_markup_mode="rich",
     )

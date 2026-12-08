@@ -8,11 +8,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Every inventory: `users`, `applications`, `vulnerabilities`, `certificates`, `services`, `source-codes`, `ais`,
+  `domains`, `licenses`, `policies`, `webapps`, `data` and `cryptographies` (also `pqc`), with the same commands as
+  `devices`.
 - `-v`, a short form of `--version`.
-- `devices tags add` and `remove`, and `devices notes get`, `set` and `delete`: tags and notes of records.
+- `tags add` and `remove`, and `notes get`, `set` and `delete`, in every inventory: tags and notes of records.
 - `octoxlabs tags`: `list`, `get`, `create`, `update` and `delete` tags.
 - `octoxlabs queries`: `list`, `get`, `create`, `update` and `delete` saved queries.
-- `--query-id` for `devices search` and `devices count`: search with a saved query.
+- `--query-id` for `search` and `count`: search with a saved query.
 - `--page` for lists: the P-th page of `--limit` records. Inventory searches page through their first 10,000 records;
   `--all`, and a larger `--limit`, read beyond them with a scroll.
 - `pqc`, the web interface's name for the cryptography inventory, wherever an inventory is named.

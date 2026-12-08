@@ -60,14 +60,169 @@ class InventorySpec:
     example_query: str
     example_fields: tuple[str, ...]
     example_id: str
+    title: str = ""
+    """How the group's help names the inventory, when it differs from ``name``, such as ``PQC (cryptography)``."""
+    aliases: tuple[str, ...] = ()
+    """Other command names for the group, such as ``pqc``; they are left out of the help."""
 
+
+_PRIMARY_KEY = "the PrimaryKey field of its records"
 
 DEVICES = InventorySpec(
     inventory=Inventory.DEVICE,
     name="devices",
+    title="device",
     record_id="HOSTNAME",
     record_id_help="The device's hostname.",
     example_query="OS.Type = Windows",
     example_fields=("Hostname", "OS.Type", "IpAddresses"),
     example_id="web-01",
 )
+USERS = InventorySpec(
+    inventory=Inventory.USER,
+    name="users",
+    title="user",
+    record_id="ID",
+    record_id_help=f"The user's id: {_PRIMARY_KEY}.",
+    example_query="Domain = example.com",
+    example_fields=("PrimaryKey", "Email", "LastLogOnTime"),
+    example_id="jdoe@example",
+)
+APPLICATIONS = InventorySpec(
+    inventory=Inventory.APPLICATION,
+    name="applications",
+    title="application",
+    record_id="ID",
+    record_id_help="The application's id: the Id field of its search results.",
+    example_query="Publisher = Microsoft Corporation",
+    example_fields=("Name", "Version", "Count"),
+    example_id="5f3a9c21",
+)
+VULNERABILITIES = InventorySpec(
+    inventory=Inventory.VULNERABILITY,
+    name="vulnerabilities",
+    title="vulnerability",
+    record_id="CVE",
+    record_id_help="The vulnerability's id: the Id field of its records, such as a CVE id.",
+    example_query="MaxSeverity = Critical",
+    example_fields=("Id", "MaxScore", "ApplicationCount"),
+    example_id="CVE-2024-3094",
+)
+CERTIFICATES = InventorySpec(
+    inventory=Inventory.CERTIFICATE,
+    name="certificates",
+    title="certificate",
+    record_id="NAME",
+    record_id_help="The certificate's name: the Name field of its records.",
+    example_query="ExpiryStatus = expired",
+    example_fields=("Name", "ExpiryDate", "IssuerCN"),
+    example_id="www.example.com",
+)
+SERVICES = InventorySpec(
+    inventory=Inventory.SERVICE,
+    name="services",
+    title="cloud service",
+    record_id="ID",
+    record_id_help=f"The service's id: {_PRIMARY_KEY}.",
+    example_query="ServiceType = Application",
+    example_fields=("Name", "ServiceType", "Region"),
+    example_id="billing-api-4808f2",
+)
+SOURCE_CODES = InventorySpec(
+    inventory=Inventory.SOURCE_CODE,
+    name="source-codes",
+    title="source code",
+    record_id="ID",
+    record_id_help=f"The repository's id: {_PRIMARY_KEY}.",
+    example_query="PrimaryLanguage = Python",
+    example_fields=("RepositoryName", "DefaultBranch", "LastCommitDate"),
+    example_id="platform_backend_1f0c2d4e",
+)
+AIS = InventorySpec(
+    inventory=Inventory.AI,
+    name="ais",
+    title="AI",
+    record_id="ID",
+    record_id_help=f"The AI asset's id: {_PRIMARY_KEY}.",
+    example_query="ModelName = gpt-5-mini",
+    example_fields=("Name", "ModelName", "ModelVersion"),
+    example_id="10.0.10.73-8080-mcp",
+)
+DOMAINS = InventorySpec(
+    inventory=Inventory.DOMAIN,
+    name="domains",
+    title="domain",
+    record_id="ID",
+    record_id_help=f"The domain record's id: {_PRIMARY_KEY}.",
+    example_query="Type = CNAME",
+    example_fields=("Name", "Type", "Content"),
+    example_id="domain-www.example.com",
+)
+LICENSES = InventorySpec(
+    inventory=Inventory.LICENSE,
+    name="licenses",
+    title="license",
+    record_id="ID",
+    record_id_help=f"The license's id: {_PRIMARY_KEY}.",
+    example_query="Status = Enabled",
+    example_fields=("Name", "Used", "Total"),
+    example_id="606b54a9-78d8-4298-ad8b-df6ef4481c80",
+)
+POLICIES = InventorySpec(
+    inventory=Inventory.POLICY,
+    name="policies",
+    title="policy",
+    record_id="ID",
+    record_id_help=f"The policy rule's id: {_PRIMARY_KEY}.",
+    example_query="Action = Allow AND IsInternetFacing = true",
+    example_fields=("RuleName", "Action", "DestinationPort"),
+    example_id="7d886068dc46c44ad288c32b9b605334",
+)
+WEBAPPS = InventorySpec(
+    inventory=Inventory.WEBAPP,
+    name="webapps",
+    title="web application",
+    record_id="ID",
+    record_id_help=f"The web application's id: {_PRIMARY_KEY}.",
+    example_query="Protocol = HTTPS",
+    example_fields=("Name", "Url", "WafDevice"),
+    example_id="shop-frontend",
+)
+DATA = InventorySpec(
+    inventory=Inventory.DATA,
+    name="data",
+    record_id="ID",
+    record_id_help=f"The data record's id: {_PRIMARY_KEY}.",
+    example_query="IsPublic = true",
+    example_fields=("Name", "Path", "RepositoryName"),
+    example_id="9372928fa77bc319a31f390699e3aa05",
+)
+CRYPTOGRAPHIES = InventorySpec(
+    inventory=Inventory.CRYPTOGRAPHY,
+    name="cryptographies",
+    title="PQC (cryptography)",
+    aliases=("pqc",),
+    record_id="ID",
+    record_id_help=f"The cryptographic asset's id: {_PRIMARY_KEY}.",
+    example_query="QuantumRisk = vulnerable",
+    example_fields=("Name", "Algorithm", "KeySize"),
+    example_id="tls:10.0.10.140:443",
+)
+
+SPECS: Final[tuple[InventorySpec, ...]] = (
+    DEVICES,
+    USERS,
+    APPLICATIONS,
+    VULNERABILITIES,
+    CERTIFICATES,
+    SERVICES,
+    SOURCE_CODES,
+    AIS,
+    DOMAINS,
+    LICENSES,
+    POLICIES,
+    WEBAPPS,
+    DATA,
+    CRYPTOGRAPHIES,
+)
+"""Every inventory, in the order the web interface lists them."""

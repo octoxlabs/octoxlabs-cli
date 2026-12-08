@@ -164,7 +164,27 @@ code says how it ended: 0 when it is `done`, 11 when it ended with an `error`, a
 first; the discovery goes on running on the server either way. At a terminal, a progress line shows on standard
 error while waiting.
 
-## Devices
+## Inventories
+
+Every inventory has the same commands: `search`, `count`, `get`, `fields`, `tags` and `notes`. The examples below use
+devices; the others work the same way.
+
+| Command           | Inventory          | A record's id, for `get`, `tags` and `notes` |
+|-------------------|--------------------|-----------------------------------------------|
+| `devices`         | Devices            | `Hostname`                                    |
+| `users`           | Users              | `PrimaryKey`                                  |
+| `applications`    | Applications       | `Id`                                          |
+| `vulnerabilities` | Vulnerabilities    | `Id`, such as a CVE id                        |
+| `certificates`    | Certificates       | `Name`                                        |
+| `services`        | Cloud services     | `PrimaryKey`                                  |
+| `source-codes`    | Source code        | `PrimaryKey`                                  |
+| `ais`             | AI                 | `PrimaryKey`                                  |
+| `domains`         | Domains            | `PrimaryKey`                                  |
+| `licenses`        | Licenses           | `PrimaryKey`                                  |
+| `policies`        | Policies           | `PrimaryKey`                                  |
+| `webapps`         | Web applications   | `PrimaryKey`                                  |
+| `data`            | Data               | `PrimaryKey`                                  |
+| `cryptographies`  | PQC, also `pqc`    | `PrimaryKey`                                  |
 
 Searches read the inventory of the most recent completed discovery, or of another one with `--discovery ID`. Only a
 discovery that ran every connection has an inventory: one started with `-c` updates the inventory before it. A query
@@ -185,6 +205,8 @@ as the server sends them; tables flatten nested fields into columns such as `OS.
 that no record has is named in a warning on standard error.
 
 ### Tags and notes
+
+Every inventory has them; a record is named by its id from the table above.
 
 ```shell
 octoxlabs devices tags add web-01 web-02 --tag prod      # creates the tag if devices has none
