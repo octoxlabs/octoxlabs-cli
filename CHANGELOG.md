@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `-v`, a short form of `--version`.
+
 ### Fixed
 
 - `octoxlabs upgrade` checks the version installed after the upgrade, and fails when it did not change, as when

@@ -30,8 +30,9 @@ def test_no_arguments_show_the_help() -> None:
     assert "Usage" in result.output
 
 
-def test_version() -> None:
-    result = run("--version")
+@pytest.mark.parametrize("option", ["--version", "-v"])
+def test_version(option: str) -> None:
+    result = run(option)
     assert result.exit_code == 0
     assert result.stdout.splitlines() == [
         f"octoxlabs-cli {__version__}",

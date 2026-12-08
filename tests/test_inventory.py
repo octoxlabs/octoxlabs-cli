@@ -67,7 +67,7 @@ def test_search_sends_the_query_fields_order_and_discovery(mocked: responses.Req
         "search",
         "OS.Type = Linux",
         "-f",
-        "Hostname,OS.Type",
+        " Hostname, OS.Type ,,",
         "--field",
         "Adapters",
         "--sort",

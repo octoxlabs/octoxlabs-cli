@@ -142,7 +142,7 @@ def root(
     ] = False,
     version: Annotated[
         bool,
-        typer.Option("--version", callback=_show_version, is_eager=True, help="Show the versions and exit."),
+        typer.Option("--version", "-v", callback=_show_version, is_eager=True, help="Show the versions and exit."),
     ] = False,
 ) -> None:
     overrides = Overrides(
