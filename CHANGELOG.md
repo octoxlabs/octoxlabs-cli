@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `devices relations`: `list`, `get`, `create`, `update` and `delete` the relations that merge devices into one.
+- `devices merge-recommendations`: `list` the devices discoveries suggest merging, and `merge` them.
+
+### Changed
+
+- Needs `octoxlabs` 1.0.0rc4 or later, for device relations and merge recommendations.
+
 ## [0.3.0.dev0] - 2026-12-08
 
 ### Added

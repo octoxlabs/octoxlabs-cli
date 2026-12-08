@@ -14,7 +14,7 @@ from typer.core import TyperGroup
 
 from octoxlabs_cli import inventories
 from octoxlabs_cli._version import __version__
-from octoxlabs_cli.commands import contexts, discoveries, inventory, ping, queries, upgrade, whoami
+from octoxlabs_cli.commands import contexts, devices, discoveries, inventory, ping, queries, upgrade, whoami
 from octoxlabs_cli.env import (
     ENV_DEBUG,
     ENV_NO_TOKEN_CACHE,
@@ -89,7 +89,11 @@ app.command(epilog=whoami.EPILOG)(whoami.whoami)
 app.command(epilog=upgrade.EPILOG)(upgrade.upgrade)
 app.add_typer(discoveries.app)
 for spec in inventories.SPECS:
-    app.add_typer(inventory.inventory_app(spec), rich_help_panel="Inventories")
+    group = inventory.inventory_app(spec)
+    if spec is inventories.DEVICES:
+        group.add_typer(devices.relations_app)
+        group.add_typer(devices.recommendations_app)
+    app.add_typer(group, rich_help_panel="Inventories")
     for alias in spec.aliases:
         app.add_typer(inventory.inventory_app(spec), name=alias, hidden=True)
 app.add_typer(queries.app)

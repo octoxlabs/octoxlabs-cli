@@ -223,6 +223,21 @@ octoxlabs tags delete 7                                  # and takes it off ever
 Records show tags and notes in their `Tags` and `Note` fields a few seconds later. A record that matches a saved
 query with a tag keeps the tag after `tags remove`.
 
+### Device relations and merge recommendations
+
+Only devices have them. A relation merges devices that are one machine but reach the inventory under several
+hostnames; discoveries suggest such devices as merge recommendations. Relations take effect at the next discovery.
+
+```shell
+octoxlabs devices merge-recommendations list 'type = ip'
+octoxlabs devices merge-recommendations merge LiQoVqIBfsNJ --primary web-01
+
+octoxlabs devices relations create web-01 WEB01 --primary web-01 --note "Same server"
+octoxlabs devices relations update 4 --add web-01.local
+octoxlabs devices relations list --search web-01
+octoxlabs devices relations delete 4
+```
+
 ## Saved queries
 
 Every inventory keeps its saved queries in one list. `--query-id` searches with the text of a saved query; a query
