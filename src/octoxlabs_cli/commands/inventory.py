@@ -104,9 +104,9 @@ def _with_saved_query(client: OctoxLabs, spec: InventorySpec, query: str, query_
             exit_code=ExitCode.USAGE,
             hint=f"Search with it with: octoxlabs {name} search --query-id {saved.id}" if name else None,
         )
-    # The query language refers to a saved query by id, so changes to it apply to every search that names it.
-    reference = f"Query is {saved.id}"
-    return f"{reference} AND ({query})" if query.strip() else reference
+    if not query.strip():
+        return saved.text
+    return f"({saved.text}) AND ({query})" if saved.text.strip() else query
 
 
 def _split(values: list[str] | None) -> list[str]:

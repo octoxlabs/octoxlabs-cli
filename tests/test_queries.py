@@ -239,8 +239,8 @@ def test_delete_asks_at_a_terminal(mocked: responses.RequestsMock, monkeypatch: 
 @pytest.mark.parametrize(
     ("args", "sent"),
     [
-        ((), "Query is 68d3dcf0-d6fd"),
-        (("Category = Server",), "Query is 68d3dcf0-d6fd AND (Category = Server)"),
+        ((), "Adapters = azure"),
+        (("Category = Server",), "(Adapters = azure) AND (Category = Server)"),
     ],
 )
 def test_search_with_a_saved_query(mocked: responses.RequestsMock, args: tuple[str, ...], sent: str) -> None:
@@ -261,13 +261,25 @@ def test_count_with_a_saved_query(mocked: responses.RequestsMock) -> None:
     mocked.get(f"{QUERIES_URL}/68d3dcf0-d6fd", json=saved())
     mocked.post(
         DEVICES_URL,
-        match=[matchers.json_params_matcher({"query": "Query is 68d3dcf0-d6fd", "size": 0}, strict_match=False)],
+        match=[matchers.json_params_matcher({"query": "Adapters = azure", "size": 0}, strict_match=False)],
         json={"count": 17, "results": []},
     )
 
     result = run("devices", "count", "-q", "68d3dcf0-d6fd")
 
     assert json.loads(result.stdout) == {"count": 17}
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_a_saved_query_without_text_adds_nothing(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{QUERIES_URL}/68d3dcf0-d6fd", json=saved(text=""))
+    mocked.post(
+        DEVICES_URL,
+        match=[matchers.json_params_matcher({"query": "Category = Server"}, strict_match=False)],
+        json={"count": 0, "results": []},
+    )
+    result = run("devices", "search", "Category = Server", "-q", "68d3dcf0-d6fd")
+    assert result.exit_code == 0, result.stderr
 
 
 @pytest.mark.usefixtures("token_exchange")

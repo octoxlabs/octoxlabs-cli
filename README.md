@@ -186,7 +186,8 @@ that no record has is named in a warning on standard error.
 
 ## Saved queries
 
-Every inventory keeps its saved queries in one list. Search with one by its id; a query given as well narrows it down:
+Every inventory keeps its saved queries in one list. `--query-id` searches with the text of a saved query; a query
+given as well narrows it down:
 
 ```shell
 octoxlabs queries list --inventory devices
