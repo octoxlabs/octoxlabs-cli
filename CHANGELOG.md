@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `octoxlabs <inventory> columns get|set|add|remove`: the columns you show for an inventory, which a search without
+  `--field` returns.
+
 ## [0.6.0.dev0] - 2026-12-09
 
 ### Added

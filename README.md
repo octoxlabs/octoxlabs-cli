@@ -204,6 +204,18 @@ The fields of a record depend on the adapters and the field map of the installat
 as the server sends them; tables flatten nested fields into columns such as `OS.Type`. A field given to `--field`
 that no record has is named in a warning on standard error.
 
+### Columns
+
+A search without `--field` returns your columns: the fields the web interface shows you for the inventory. Each user
+has their own, and these commands change those of the token's user.
+
+```shell
+octoxlabs devices columns get
+octoxlabs devices columns set Hostname OS.Type IpAddresses LastSeen
+octoxlabs devices columns add Category
+octoxlabs devices columns remove IpAddresses
+```
+
 ### Tags and notes
 
 Every inventory has them; a record is named by its id from the table above.

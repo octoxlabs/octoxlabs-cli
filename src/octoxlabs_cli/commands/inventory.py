@@ -20,6 +20,7 @@ from octoxlabs.resources.inventory import InventoryResource
 
 from octoxlabs_cli import inventories
 from octoxlabs_cli.commands._options import OutputOption
+from octoxlabs_cli.commands.columns import record_columns_app
 from octoxlabs_cli.commands.contexts import record_notes_app, record_tags_app
 from octoxlabs_cli.errors import CLIError, ExitCode
 from octoxlabs_cli.inventories import InventorySpec
@@ -117,8 +118,8 @@ FieldsOption = Annotated[
         "-f",
         metavar="FIELD",
         show_default=False,
-        help="A field to show, such as OS.Type. Repeat it, or separate fields with commas. The inventory's default "
-        "columns when omitted.",
+        help="A field to show, such as OS.Type. Repeat it, or separate fields with commas. Your columns when omitted: "
+        "see the columns command.",
     ),
 ]
 SortOption = Annotated[
@@ -297,6 +298,7 @@ Fields with an exact match can be compared whole, as in {spec.example_query}.
 
     app.add_typer(record_tags_app(spec))
     app.add_typer(record_notes_app(spec))
+    app.add_typer(record_columns_app(spec))
     return app
 
 
