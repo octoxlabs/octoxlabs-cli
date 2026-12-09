@@ -22,6 +22,7 @@ from octoxlabs_cli.commands import (
     inventory,
     ping,
     queries,
+    reports,
     settings,
     upgrade,
     whoami,
@@ -109,6 +110,7 @@ for spec in inventories.SPECS:
         app.add_typer(inventory.inventory_app(spec), name=alias, hidden=True)
 app.add_typer(queries.app)
 app.add_typer(cases.app)
+app.add_typer(reports.app)
 app.add_typer(contexts.tags_app)
 app.add_typer(settings.app)
 

@@ -14,6 +14,12 @@ All notable changes to this project are documented here. The format follows
   Cases are created for devices, vulnerabilities, a query or a saved query; `--dry-run` counts what they would track,
   and background creations are waited for. Text is plain unless `--html`, and can come from a file or standard input.
 - `octoxlabs cases labels`, `cases teams` and `cases rules`.
+- `octoxlabs reports`: list, show, create, wait for, download and delete reports; `--wait -O PATH` saves a report
+  once it is made, and `-O -` writes it to standard output. `octoxlabs reports schedules list|get`.
+
+### Changed
+
+- Errors of nested fields name the field, such as `items: CSV and Excel reports must have at least one query.`
 
 ## [0.6.0.dev0] - 2026-12-09
 

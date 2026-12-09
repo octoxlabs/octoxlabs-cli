@@ -317,6 +317,27 @@ octoxlabs cases rules run 5
 
 Changing labels and rules takes administrator rights.
 
+## Reports
+
+Reports are made in the background from saved queries, a query, dashboards or, for some templates, nothing; they
+download as a zip of their files:
+
+```shell
+octoxlabs reports create -t "Linux servers" --format csv --query 'OS.Type = Linux' -f Hostname,IpAddresses --wait -O .
+octoxlabs reports create -t "Weekly" --format pdf --query-id 68d3dcf0-d6fd --dashboard 3
+octoxlabs reports wait 42 -O reports/
+octoxlabs reports create -t "By OS" --format xlsx --template group_by --group-by OS.Type --query ''
+octoxlabs reports download 42 -O - | unzip -p - '*.csv'
+
+octoxlabs reports list --status failed
+octoxlabs reports delete 42 43 --yes
+octoxlabs reports schedules list
+```
+
+`--wait` exits with 11 when the report fails or only some of its files were made (the ones made are still saved),
+and with 12 when `--wait-timeout` passes. `octoxlabs reports create --help` lists the formats each template makes.
+Schedules are read-only here.
+
 ## Settings
 
 `octoxlabs settings` manages the platform's users, the groups that grant normal users their permissions and adapters,
@@ -400,7 +421,7 @@ usually how to fix it.
 | 8    | Bad request: the server rejected the input, such as an invalid query     |
 | 9    | Rate limited: retry later                                                |
 | 10   | Server error                                                             |
-| 11   | Job failed: a job the command waited for, such as a discovery or a case creation, ended with an error |
+| 11   | Job failed: a job the command waited for, such as a discovery, a case creation or a report, ended with an error |
 | 12   | Wait timed out: the job did not finish in time, and goes on running      |
 | 130  | Interrupted with Ctrl-C                                                  |
 
