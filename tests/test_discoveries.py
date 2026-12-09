@@ -38,7 +38,7 @@ def page(ids: range, count: int) -> dict[str, Any]:
 
 @pytest.fixture(autouse=True)
 def no_sleep() -> Any:
-    with mock.patch("octoxlabs.resources.discoveries.time.sleep") as sleep:
+    with mock.patch("octoxlabs._waiting.time.sleep") as sleep:
         yield sleep
 
 
@@ -243,7 +243,7 @@ def test_wait_for_a_discovery_that_fails(mocked: responses.RequestsMock) -> None
 def test_wait_runs_out_of_time(mocked: responses.RequestsMock, monkeypatch: pytest.MonkeyPatch) -> None:
     calls = iter(range(100))
     # The clock reads 0 when waiting starts, and 2 seconds later from then on.
-    monkeypatch.setattr("octoxlabs.resources.discoveries.time.monotonic", lambda: 0.0 if next(calls) == 0 else 2.0)
+    monkeypatch.setattr("octoxlabs._waiting.time.monotonic", lambda: 0.0 if next(calls) == 0 else 2.0)
     mocked.get(f"{DISCOVERIES_URL}/7", json=discovery(7, status=1, progress=10))
 
     result = run("discoveries", "wait", "7", "--wait-timeout", "1")

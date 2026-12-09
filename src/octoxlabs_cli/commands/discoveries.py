@@ -8,11 +8,10 @@ import typer
 from octoxlabs import OctoxLabs, WaitTimeoutError
 from octoxlabs.models import Discovery, DiscoveryStatus
 
-from octoxlabs_cli.commands._options import OutputOption
+from octoxlabs_cli.commands._options import IntervalOption, OutputOption, WaitTimeoutOption
 from octoxlabs_cli.errors import CLIError, ExitCode
 from octoxlabs_cli.listing import AllOption, LimitOption, Listing, PageOption, choose_window, mention_more
 from octoxlabs_cli.output import Column, Output
-from octoxlabs_cli.settings import parse_seconds
 from octoxlabs_cli.state import get_state
 
 app = typer.Typer(
@@ -45,31 +44,6 @@ def record(discovery: Discovery) -> dict[str, Any]:
         "ended_at": discovery.ended_at,
         "is_adapterized": discovery.is_adapterized,
     }
-
-
-def _check_seconds(value: float | None) -> float | None:
-    if value is not None and parse_seconds(str(value)) is None:
-        raise typer.BadParameter(f"must be a number of seconds greater than 0, not {value:g}")
-    return value
-
-
-IntervalOption = Annotated[
-    float,
-    typer.Option(
-        "--interval", metavar="SECONDS", callback=_check_seconds, help="Seconds between two checks of the status."
-    ),
-]
-WaitTimeoutOption = Annotated[
-    float | None,
-    typer.Option(
-        "--wait-timeout",
-        metavar="SECONDS",
-        callback=_check_seconds,
-        show_default=False,
-        help="Stop waiting after this many seconds, with exit code 12; the discovery goes on running. "
-        "No limit by default.",
-    ),
-]
 
 
 @app.command(

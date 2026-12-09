@@ -268,6 +268,55 @@ octoxlabs queries delete 68d3dcf0-d6fd
 `queries list` leaves out the temporary queries the platform saves on its own; `--temporary` lists those instead.
 Commands that delete ask first at a terminal; scripts and agents pass `--yes`.
 
+## Cases
+
+Cases track work on device and vulnerability records, assigned to a user, a team or both. A case is named by its key,
+such as `OCM-12`:
+
+```shell
+octoxlabs cases list --mine --open
+octoxlabs cases list --status todo,in_progress --priority high,critical --team SOC
+octoxlabs cases get OCM-12
+octoxlabs cases counts
+
+octoxlabs cases create -t "Patch web servers" --team SOC --devices web-01,web-02 --priority high
+octoxlabs cases create -t "Critical CVEs" --assignee me --vulnerabilities CVE-2024-3094,PT-12
+octoxlabs cases create -t "Linux servers" --team SOC --query 'OS.Type = Linux' --per-target
+octoxlabs cases create -t "From a saved query" --team SOC --query-id 68d3dcf0-d6fd --dry-run
+octoxlabs devices search 'OS.Type = Windows' -f Hostname -o jsonl \
+    | octoxlabs cases create -t "Windows" --team SOC --devices -
+
+octoxlabs cases update OCM-12 --status in_progress --add-label prod --due 2027-01-31
+octoxlabs cases split OCM-12 --assignee ali --item web-01 --item web-02
+octoxlabs cases items list OCM-12 --open
+octoxlabs cases items resolve OCM-12 web-01
+octoxlabs cases comments add OCM-12 "Rebooted; waiting for the next discovery."
+octoxlabs cases history OCM-12
+```
+
+- **Records:** a vulnerability case tracks the devices the vulnerabilities are on, one item per vulnerability and
+  device. `--dry-run` counts what a selection tracks and creates nothing. `--devices -` and `--vulnerabilities -` read
+  ids from standard input, one per line or as the JSON Lines a search writes.
+- **Many cases:** `--per-target` opens a case per record and `--per-owner` a case per owner, assigned to that owner.
+  Selections of more than 500 items or 20 cases are created in the background; `cases create` waits for them, and
+  `--no-wait` prints the job id for `octoxlabs cases job ID --wait`.
+- **Text:** descriptions and comments are plain text: blank lines separate paragraphs, and markup is shown as typed.
+  `--html` sends HTML as it is (paragraphs, headings, lists, links, emphasis and code); `--description-file` and
+  `--body-file` read the text from a file, or from standard input with `-`. Tables show the text; JSON keeps the HTML.
+- **Clearing:** `--assignee none`, `--team none` and `--due none` clear a value.
+
+Labels, teams and the rules that open cases after every discovery live under `cases`:
+
+```shell
+octoxlabs cases labels list
+octoxlabs cases teams create SOC --lead ayse --member ali --member veli
+octoxlabs cases teams update SOC --add-member can --remove-member veli
+octoxlabs cases rules create "Critical CVEs" -q 68d3dcf0-d6fd -t "{query}: {count} devices" --team SOC
+octoxlabs cases rules run 5
+```
+
+Changing labels and rules takes administrator rights.
+
 ## Settings
 
 `octoxlabs settings` manages the platform's users, the groups that grant normal users their permissions and adapters,
@@ -351,7 +400,7 @@ usually how to fix it.
 | 8    | Bad request: the server rejected the input, such as an invalid query     |
 | 9    | Rate limited: retry later                                                |
 | 10   | Server error                                                             |
-| 11   | Job failed: a job the command waited for, such as a discovery, ended with an error |
+| 11   | Job failed: a job the command waited for, such as a discovery or a case creation, ended with an error |
 | 12   | Wait timed out: the job did not finish in time, and goes on running      |
 | 130  | Interrupted with Ctrl-C                                                  |
 

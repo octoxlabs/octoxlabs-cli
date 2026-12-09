@@ -15,6 +15,7 @@ from typer.core import TyperGroup
 from octoxlabs_cli import inventories
 from octoxlabs_cli._version import __version__
 from octoxlabs_cli.commands import (
+    cases,
     contexts,
     devices,
     discoveries,
@@ -107,6 +108,7 @@ for spec in inventories.SPECS:
     for alias in spec.aliases:
         app.add_typer(inventory.inventory_app(spec), name=alias, hidden=True)
 app.add_typer(queries.app)
+app.add_typer(cases.app)
 app.add_typer(contexts.tags_app)
 app.add_typer(settings.app)
 

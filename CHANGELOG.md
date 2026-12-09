@@ -10,6 +10,10 @@ All notable changes to this project are documented here. The format follows
 
 - `octoxlabs <inventory> columns get|set|add|remove`: the columns you show for an inventory, which a search without
   `--field` returns.
+- `octoxlabs cases`: list, count, show, create, update, delete and split cases, with their items, comments and history.
+  Cases are created for devices, vulnerabilities, a query or a saved query; `--dry-run` counts what they would track,
+  and background creations are waited for. Text is plain unless `--html`, and can come from a file or standard input.
+- `octoxlabs cases labels`, `cases teams` and `cases rules`.
 
 ## [0.6.0.dev0] - 2026-12-09
 
