@@ -12,9 +12,8 @@ output as tables or JSON, messages go to standard error, and every kind of failu
 The CLI is built on the [Octox Labs Python SDK](https://github.com/octoxlabs/py-octoxlabs). It installs two commands
 that do the same thing: `octoxlabs`, and `octox` for short.
 
-> [!NOTE]
-> The CLI is in early development: it checks the connection to an instance and runs discoveries. Commands for the
-> inventories and the other resources come next.
+It covers discoveries, all 14 inventories with their columns, tags and notes, saved queries, cases, reports,
+dashboards and the platform's settings. Every command describes itself with `--help`.
 
 ## Installation
 
