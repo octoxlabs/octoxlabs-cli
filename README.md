@@ -214,6 +214,7 @@ octoxlabs devices columns get
 octoxlabs devices columns set Hostname OS.Type IpAddresses LastSeen
 octoxlabs devices columns add Category
 octoxlabs devices columns remove IpAddresses
+octoxlabs devices columns reset --yes      # back to the defaults
 ```
 
 ### Tags and notes

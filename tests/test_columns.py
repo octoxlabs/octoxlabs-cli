@@ -9,7 +9,14 @@ import responses
 from octoxlabs_cli.errors import ExitCode
 from tests.conftest import BASE_URL, run
 
-pytestmark = pytest.mark.usefixtures("configured", "token_exchange")
+pytestmark = pytest.mark.usefixtures("configured")
+
+
+@pytest.fixture(autouse=True)
+def exchange_the_token(request: pytest.FixtureRequest) -> None:
+    if "mocked" in request.fixturenames:
+        request.getfixturevalue("token_exchange")
+
 
 URL = f"{BASE_URL}/assets/columns"
 SAVED = {"columns": ["Hostname", "OS.Type"], "certificate_inv_columns": ["Name", "ExpiryDate"]}
@@ -101,3 +108,41 @@ def test_remove_keeps_a_column(mocked: responses.RequestsMock) -> None:
 
     assert result.exit_code == ExitCode.USAGE
     assert "At least one column must stay" in result.stderr
+
+
+def test_reset_the_device_columns(mocked: responses.RequestsMock) -> None:
+    mocked.delete(URL, json={"columns": ["Hostname", "IpAddresses"]})
+
+    result = run("devices", "columns", "reset", "--yes")
+
+    assert result.exit_code == 0, result.stderr
+    assert json.loads(result.stdout) == {"inventory": "devices", "columns": ["Hostname", "IpAddresses"]}
+
+
+def test_reset_needs_a_confirmation_without_a_terminal() -> None:
+    result = run("devices", "columns", "reset")
+
+    assert result.exit_code == ExitCode.USAGE
+    assert "--yes" in result.stderr
+
+
+def test_reset_another_inventorys_columns(mocked: responses.RequestsMock) -> None:
+    mocked.get(URL, json=SAVED)
+    mocked.delete(URL, json=SAVED | {"certificate_inv_columns": ["Name"]})
+
+    result = run("certificates", "columns", "reset", "--yes")
+
+    assert result.exit_code == 0, result.stderr
+    assert json.loads(result.stdout) == {"inventory": "certificates", "columns": ["Name"]}
+
+
+def test_reset_on_a_server_that_resets_only_devices(mocked: responses.RequestsMock) -> None:
+    mocked.get(URL, json=SAVED)
+    mocked.delete(URL, json={"columns": ["Hostname"]})
+    mocked.patch(URL, json=SAVED)
+
+    result = run("certificates", "columns", "reset", "--yes")
+
+    assert result.exit_code == ExitCode.ERROR
+    assert "resets only the devices columns, not the certificates ones" in result.stderr
+    assert "octoxlabs certificates columns set" in result.stderr

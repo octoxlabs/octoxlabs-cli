@@ -9,13 +9,14 @@ per inventory; a command changes the list of the token's user.
 from typing import Annotated, Any
 
 import typer
-from octoxlabs import BadRequestError
+from octoxlabs import BadRequestError, UnsupportedError
 from octoxlabs.resources.inventory import InventoryResource
 
 from octoxlabs_cli.commands._options import OutputOption
 from octoxlabs_cli.errors import CLIError, ExitCode
 from octoxlabs_cli.inventories import InventorySpec
 from octoxlabs_cli.output import Output
+from octoxlabs_cli.prompts import confirm
 from octoxlabs_cli.state import get_state
 
 FieldsArgument = Annotated[
@@ -108,5 +109,26 @@ The columns are replaced, in the order given. List the fields with: octoxlabs {s
             )
         columns = save(ctx, [field for field in current if field not in removing])
         show(out, columns, summary=f"Removed {', '.join(removing)}")
+
+    @app.command(
+        "reset",
+        epilog=f"[bold]Examples[/bold]\n\n  octoxlabs {spec.name} columns reset --yes\n",
+    )
+    def reset_columns(
+        ctx: typer.Context,
+        yes: Annotated[bool, typer.Option("--yes", "-y", help="Reset without asking first.")] = False,
+        output: OutputOption = None,
+    ) -> None:
+        """Set your columns back to the default ones."""
+        out = Output.choose(output)
+        confirm(f"Set your {spec.name} columns back to the defaults?", yes=yes, action="Resetting the columns")
+        try:
+            columns = resource(ctx).reset_columns()
+        except UnsupportedError as exc:
+            raise CLIError(
+                f"This Octox Labs version resets only the devices columns, not the {spec.name} ones",
+                hint=f"Upgrade the platform, or pick the fields with: octoxlabs {spec.name} columns set FIELD...",
+            ) from exc
+        show(out, columns, summary=f"Columns: {', '.join(columns)}")
 
     return app
