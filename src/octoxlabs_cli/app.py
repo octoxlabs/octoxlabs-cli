@@ -17,6 +17,7 @@ from octoxlabs_cli._version import __version__
 from octoxlabs_cli.commands import (
     cases,
     contexts,
+    dashboards,
     devices,
     discoveries,
     inventory,
@@ -111,6 +112,7 @@ for spec in inventories.SPECS:
 app.add_typer(queries.app)
 app.add_typer(cases.app)
 app.add_typer(reports.app)
+app.add_typer(dashboards.app)
 app.add_typer(contexts.tags_app)
 app.add_typer(settings.app)
 

@@ -339,6 +339,20 @@ octoxlabs reports schedules list
 and with 12 when `--wait-timeout` passes. `octoxlabs reports create --help` lists the formats each template makes.
 Schedules are read-only here.
 
+## Dashboards
+
+`dashboards data` writes the data of a dashboard's charts and widgets as JSON, to draw them elsewhere. Charts and
+widgets are written as the server returns them, since what their data holds depends on their type:
+
+```shell
+octoxlabs dashboards list
+octoxlabs dashboards data 2                    # charts with their rows and counts, widgets with their widget_data
+octoxlabs dashboards data 2 --discovery 150    # as saved when discovery 150 finished
+octoxlabs dashboards data 2 | jq '.charts[] | {name, rows: [.rows[] | {label, count}]}'
+```
+
+As a table, `dashboards data` shows one line per chart and widget. Dashboards are read-only here.
+
 ## Settings
 
 `octoxlabs settings` manages the platform's users, the groups that grant normal users their permissions and adapters,
