@@ -395,3 +395,301 @@ def test_download_to_a_path_that_cannot_be_written(mocked: responses.RequestsMoc
     assert result.exit_code == ExitCode.ERROR
     assert f"Could not save report 7 to {target}" in error_text(result)
     assert "Traceback" not in result.output + result.stderr
+
+
+# -- Mail, several downloads and writing schedules ------------------------------------------------------------------
+
+
+def test_create_mails_the_report(mocked: responses.RequestsMock) -> None:
+    expected_item = {"title": "T", "template": "query_report", "report_format": "csv", "inventory": "devices"}
+    mocked.post(
+        REPORTS_URL,
+        match=body(
+            {
+                "title": "T",
+                "items": [expected_item],
+                "mail_recipient": ["a@x.io", "b@x.io"],
+                "mail_cc_recipient": ["c@x.io"],
+                "mail_subject": "S",
+                "mail_body": "B",
+            }
+        ),
+        status=201,
+        json=report(status=1),
+    )
+
+    result = run(
+        "reports", "create", "-t", "T", "--format", "csv", "--to", "a@x.io, b@x.io", "--cc", "c@x.io",
+        "--subject", "S", "--body", "B",
+    )  # fmt: skip
+
+    assert result.exit_code == 0, result.stderr
+
+
+def test_a_copy_needs_a_recipient() -> None:
+    result = run("reports", "create", "-t", "T", "--format", "csv", "--cc", "c@x.io")
+
+    assert result.exit_code == ExitCode.USAGE
+    assert "--cc needs --to" in result.stderr
+
+
+def test_download_several_reports_as_one_zip(mocked: responses.RequestsMock, tmp_path: Path) -> None:
+    mocked.get(f"{REPORTS_URL}/7", json=report())
+    mocked.get(f"{REPORTS_URL}/8", json=report(8, status=4))
+    mocked.get(f"{REPORTS_URL}/9", json=report(9, status=1))
+    mocked.post(
+        f"{DOWNLOAD_URL}/bulk",
+        body=ZIP,
+        headers={"Content-Disposition": "attachment; filename=octoxlabs-reports-1a2b.zip"},
+        match=body({"report_ids": [7, 8]}),
+    )
+
+    result = run("reports", "download", "7", "8", "9", "7", "-O", str(tmp_path))
+
+    assert result.exit_code == 0, result.stderr
+    assert (tmp_path / "octoxlabs-reports-1a2b.zip").read_bytes() == ZIP
+    assert "Report 9 is processing; it is left out" in result.stderr
+    assert "Saved reports 7, 8 to" in result.stderr
+
+
+def test_download_waits_for_each_report(mocked: responses.RequestsMock, tmp_path: Path) -> None:
+    mocked.get(f"{REPORTS_URL}/7", json=report(status=1))
+    mocked.get(f"{REPORTS_URL}/7", json=report())
+    mocked.get(f"{REPORTS_URL}/8", json=report(8, status=3))
+    mocked.get(f"{DOWNLOAD_URL}/7", body=ZIP, headers={"Content-Disposition": "attachment; filename=linux.zip"})
+
+    result = run("reports", "download", "7", "8", "--wait", "-O", str(tmp_path))
+
+    assert result.exit_code == ExitCode.JOB_FAILED
+    assert (tmp_path / "linux.zip").read_bytes() == ZIP
+    assert "Report 8 is failed; it is left out" in result.stderr
+    assert "Not every report was made: 8 (failed)" in result.stderr
+
+
+def test_download_when_none_is_ready(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{REPORTS_URL}/7", json=report(status=1))
+    mocked.get(f"{REPORTS_URL}/8", json=report(8, status=3))
+
+    result = run("reports", "download", "7", "8")
+
+    assert result.exit_code == ExitCode.NOT_FOUND
+    assert "None of the reports has a file yet" in result.stderr
+    assert "--wait" in result.stderr
+
+
+def test_download_waits_and_runs_out_of_time(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{REPORTS_URL}/7", json=report(status=1))
+
+    result = run("reports", "download", "7", "--wait", "--wait-timeout", "1")
+
+    assert result.exit_code == ExitCode.WAIT_TIMEOUT
+    assert "octoxlabs reports wait 7" in result.stderr
+
+
+def test_several_reports_to_standard_output(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{REPORTS_URL}/7", json=report())
+    mocked.get(f"{REPORTS_URL}/8", json=report(8))
+    mocked.post(f"{DOWNLOAD_URL}/bulk", body=ZIP)
+
+    result = run("reports", "download", "7", "8", "-O", "-")
+
+    assert (result.exit_code, result.stdout_bytes) == (0, ZIP)
+
+
+def test_several_reports_to_a_terminal_or_a_bad_path(
+    mocked: responses.RequestsMock, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    existing = tmp_path / "all.zip"
+    existing.write_bytes(b"mine")
+    for _ in range(3):
+        mocked.get(f"{REPORTS_URL}/7", json=report())
+        mocked.get(f"{REPORTS_URL}/8", json=report(8))
+    mocked.post(f"{DOWNLOAD_URL}/bulk", body=ZIP)
+    mocked.post(f"{DOWNLOAD_URL}/bulk", body=ZIP)
+
+    kept = run("reports", "download", "7", "8", "-O", str(existing))
+    missing = run("reports", "download", "7", "8", "-O", str(tmp_path / "no" / "x.zip"))
+
+    class Terminal:
+        @staticmethod
+        def isatty() -> bool:
+            return True
+
+    monkeypatch.setattr(reports, "sys", type("Sys", (), {"stdout": Terminal()}))
+    terminal = run("reports", "download", "7", "8", "-O", "-")
+
+    assert (kept.exit_code, existing.read_bytes()) == (ExitCode.USAGE, b"mine")
+    assert missing.exit_code == ExitCode.ERROR
+    assert "Could not save reports 7, 8" in missing.stderr
+    assert terminal.exit_code == ExitCode.USAGE
+
+
+def test_schedule_create(mocked: responses.RequestsMock) -> None:
+    expected_item = {
+        "title": "Linux",
+        "template": "query_report",
+        "report_format": "csv",
+        "inventory": "devices",
+        "temporary_query": "OS.Type = Linux",
+    }
+    mocked.post(
+        REPORTS_URL,
+        match=body(
+            {
+                "title": "Linux",
+                "items": [expected_item],
+                "mail_recipient": ["soc@x.io"],
+                "new_schedule": {
+                    "name": "Linux",
+                    "schedule_type": "weekly",
+                    "days": "1,4",
+                    "start_time": "09:00:00",
+                    "interval_weeks": None,
+                },
+            }
+        ),
+        status=201,
+        json=report(schedule=3, is_initial=True),
+    )
+    mocked.get(f"{SCHEDULES_URL}/3", json=SCHEDULE)
+
+    result = run(
+        "reports", "schedules", "create", "-t", "Linux", "--format", "csv", "--query", "OS.Type = Linux",
+        "--weekly", "thu,mon", "--at", "09:00", "--to", "soc@x.io", "-o", "table",
+    )  # fmt: skip
+
+    assert result.exit_code == 0, result.stderr
+    assert result.stdout == "Scheduled 3: Weekly Linux\n"
+    assert "Its initial report 7 is being made now" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("timing", "expected"),
+    [
+        (["--every-weeks", "2", "--on", "fri"], {"schedule_type": "interval_weeks", "days": "5", "interval_weeks": 2}),
+        (["--monthly", "first-mon"], {"schedule_type": "monthly", "days": "1", "interval_weeks": None}),
+    ],
+)
+def test_schedule_create_other_timings(
+    mocked: responses.RequestsMock, timing: list[str], expected: dict[str, Any]
+) -> None:
+    mocked.post(REPORTS_URL, status=201, json=report(schedule=3))
+    mocked.get(f"{SCHEDULES_URL}/3", json=SCHEDULE)
+
+    result = run("reports", "schedules", "create", "-t", "T", "--format", "pdf", "--at", "06:00", *timing)
+
+    assert result.exit_code == 0, result.stderr
+    sent_body = mocked.calls[1].request.body
+    assert isinstance(sent_body, (str, bytes))
+    sent = json.loads(sent_body)["new_schedule"]
+    assert sent | expected == sent
+
+
+@pytest.mark.parametrize(
+    ("arguments", "message"),
+    [
+        ([], "give --weekly DAYS, --every-weeks N --on DAY, or --monthly DAY"),
+        (["--weekly", "mon", "--monthly", "mon"], "give one of --weekly, --every-weeks and --monthly"),
+        (["--weekly", "someday"], "someday is not a day"),
+        (["--on", "mon"], "--on goes with --every-weeks"),
+        (["--every-weeks", "2"], "--every-weeks needs --on DAY"),
+        (["--every-weeks", "2", "--on", "mon,tue"], "is more than one day"),
+        (["--monthly", "funday"], "funday is not a day"),
+        (["--weekly", "mon", "--at", "9 o'clock"], "is not a time of day"),
+    ],
+)
+def test_schedule_create_usage_errors(arguments: list[str], message: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("COLUMNS", "200")
+    at = [] if "--at" in arguments else ["--at", "09:00"]
+
+    result = run("reports", "schedules", "create", "-t", "T", "--format", "csv", *at, *arguments)
+
+    assert result.exit_code == ExitCode.USAGE
+    assert message in result.stderr
+
+
+def test_schedule_update(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{SCHEDULES_URL}/3", json=SCHEDULE)
+    mocked.put(
+        f"{SCHEDULES_URL}/3",
+        json=SCHEDULE,
+        match=body(
+            {
+                "name": "New",
+                "schedule_type": "weekly",
+                "days": "1,2,3,4,5",
+                "start_time": "07:00:00",
+                "interval_weeks": None,
+                "enabled": True,
+            }
+        ),
+    )
+
+    result = run("reports", "schedules", "update", "3", "--name", "New", "--at", "07:00", "--weekly", "weekdays")
+
+    assert result.exit_code == 0, result.stderr
+
+
+def test_schedule_update_needs_a_change(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("COLUMNS", "200")
+
+    result = run("reports", "schedules", "update", "3")
+
+    assert result.exit_code == ExitCode.USAGE
+    assert "give at least one thing to change" in result.stderr
+
+
+def test_schedules_enable_and_disable(mocked: responses.RequestsMock) -> None:
+    for value in (False, True):
+        mocked.get(f"{SCHEDULES_URL}/3", json=SCHEDULE)
+        mocked.put(
+            f"{SCHEDULES_URL}/3",
+            json=SCHEDULE,
+            match=[matchers.json_params_matcher({"enabled": value}, strict_match=False)],
+        )
+
+    disabled = run("reports", "schedules", "disable", "3", "3", "-o", "table")
+    enabled = run("reports", "schedules", "enable", "3")
+
+    assert disabled.stdout == "Disabled 3\n"
+    assert json.loads(enabled.stdout) == {"enabled": True, "schedules": [3]}
+
+
+def test_schedules_delete(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{SCHEDULES_URL}/3", json=SCHEDULE)
+    mocked.delete(f"{SCHEDULES_URL}/3", status=204)
+    mocked.get(f"{SCHEDULES_URL}/3", json=SCHEDULE)
+
+    deleted = run("reports", "schedules", "delete", "3", "--yes")
+    asked = run("reports", "schedules", "delete", "3")
+
+    assert json.loads(deleted.stdout) == {"deleted": [3]}
+    assert asked.exit_code == ExitCode.USAGE
+    assert "Deleting schedules needs a confirmation" in asked.stderr
+
+
+def test_schedule_runs(mocked: responses.RequestsMock) -> None:
+    mocked.get(
+        REPORTS_URL,
+        json=page(report(9, parent=7), report(schedule=3, is_initial=True)),
+        match=[matchers.query_param_matcher({"schedule": "3", "page": "1", "size": "20"})],
+    )
+
+    result = run("reports", "schedules", "runs", "3")
+
+    assert [item["id"] for item in json.loads(result.stdout)] == [9, 7]
+
+
+def test_schedule_update_keeps_the_time(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{SCHEDULES_URL}/3", json=SCHEDULE)
+    mocked.put(
+        f"{SCHEDULES_URL}/3",
+        json=SCHEDULE,
+        match=[
+            matchers.json_params_matcher(
+                {"schedule_type": "monthly", "days": "2", "start_time": "09:30:00"}, strict_match=False
+            )
+        ],
+    )
+
+    assert run("reports", "schedules", "update", "3", "--monthly", "tue").exit_code == 0

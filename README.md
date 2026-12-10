@@ -405,15 +405,37 @@ octoxlabs reports create -t "Weekly" --format pdf --query-id 68d3dcf0-d6fd --das
 octoxlabs reports wait 42 -O reports/
 octoxlabs reports create -t "By OS" --format xlsx --template group_by --group-by OS.Type --query ''
 octoxlabs reports download 42 -O - | unzip -p - '*.csv'
+octoxlabs reports download 42 43 44 --wait -O reports/   # one zip of several reports
+octoxlabs reports create -t "Linux" --format csv --query 'OS.Type = Linux' --to soc@example.com --cc it@example.com
 
 octoxlabs reports list --status failed
 octoxlabs reports delete 42 43 --yes
-octoxlabs reports schedules list
 ```
 
 `--wait` exits with 11 when the report fails or only some of its files were made (the ones made are still saved),
 and with 12 when `--wait-timeout` passes. `octoxlabs reports create --help` lists the formats each template makes.
-Schedules are read-only here.
+`--to` mails the report once it is made, through the platform's SMTP settings.
+
+### Report schedules
+
+A schedule makes a report again and again: weekly on some days, every few weeks on a day, or on the first of a
+weekday each month, at a time in the server's time zone. It takes the report options of `reports create`, makes its
+initial report at once, and each run copies it:
+
+```shell
+octoxlabs reports schedules create -t "Linux servers" --format csv --query 'OS.Type = Linux' \
+    --weekly mon,thu --at 09:00 --to soc@example.com
+octoxlabs reports schedules create -t "Fortnightly" --format pdf --dashboard 3 --every-weeks 2 --on mon --at 07:30
+octoxlabs reports schedules create -t "Monthly CBOM" --format json --template cbom -i pqc --monthly mon --at 06:00
+
+octoxlabs reports schedules list
+octoxlabs reports schedules update 3 --weekly weekdays --at 07:00
+octoxlabs reports schedules disable 3                # or enable
+octoxlabs reports schedules runs 3 --limit 1         # its newest report
+octoxlabs reports schedules delete 3
+```
+
+What the runs make is the initial report's; change it in the web interface.
 
 ## Dashboards
 
