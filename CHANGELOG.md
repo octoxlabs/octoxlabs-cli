@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `octoxlabs adapters list|get|options`: the integrations, whether they have connections, and the settings their
+  connections take.
+- `octoxlabs connections list|get|create|update|enable|disable|test|test-job|delete`. Settings are checked against
+  the adapter's options before they are sent; secrets are read from a hidden prompt or standard input, files with
+  `--option-file`. `update` changes only what is given, and asks for the secrets again when a host setting changes.
+  Many connections are tested in the background, with `--wait` to wait for them.
+- `octoxlabs connectors list|get|create|update|test|delete`, without ever showing a connector's token.
+- `octoxlabs api [METHOD] PATH`: a request to any endpoint, with fields, a body from a file, `--paginate` and `-O`.
+- Developer mode, `--dev` or `OCTOXLABS_DEV=true`: talks to a backend run locally, at `OCTOXLABS_DEV_URL`
+  (`http://localhost:8000` by default) with `OCTOXLABS_DEV_TOKEN`, without the `/api` prefix.
+- `--debug` also shows the bodies sent and received, with secrets hidden, and sums up a Django debug error page.
+
 ### Fixed
 
 - A file the CLI cannot read or write, such as a `--description-file` that is not there or an `-O` path in a folder

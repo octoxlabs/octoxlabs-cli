@@ -122,3 +122,48 @@ def test_env_seconds_rejects_other_values() -> None:
         env_seconds({"OCTOXLABS_TIMEOUT": "soon"}, "OCTOXLABS_TIMEOUT")
     assert excinfo.value.message == "OCTOXLABS_TIMEOUT must be a number of seconds greater than 0, not 'soon'"
     assert excinfo.value.exit_code is ExitCode.CONFIGURATION
+
+
+# -- Developer mode -----------------------------------------------------------------------------------------------
+
+
+def test_dev_mode_uses_the_development_server_by_default() -> None:
+    settings = load_settings(Overrides(), {"OCTOXLABS_DEV": "true", "OCTOXLABS_TOKEN": TOKEN, "OCTOXLABS_URL": URL})
+
+    assert (settings.url, settings.token, settings.dev, settings.api_prefix) == (
+        "http://localhost:8000",
+        TOKEN,
+        True,
+        "",
+    )
+
+
+def test_dev_mode_has_its_own_url_and_token() -> None:
+    environ = {"OCTOXLABS_DEV_URL": "http://127.0.0.1:9000", "OCTOXLABS_DEV_TOKEN": "dev", "OCTOXLABS_TOKEN": TOKEN}
+
+    settings = load_settings(Overrides(dev=True), environ)
+
+    assert (settings.url, settings.token) == ("http://127.0.0.1:9000", "dev")
+
+
+def test_the_url_option_wins_in_dev_mode() -> None:
+    settings = load_settings(Overrides(dev=True, url="http://dev.test:8001"), {"OCTOXLABS_TOKEN": TOKEN})
+
+    assert settings.url == "http://dev.test:8001"
+
+
+def test_the_option_turns_dev_mode_off() -> None:
+    settings = load_settings(
+        Overrides(dev=False), {"OCTOXLABS_DEV": "true", "OCTOXLABS_URL": URL, "OCTOXLABS_TOKEN": TOKEN}
+    )
+
+    assert (settings.url, settings.dev, settings.api_prefix) == (URL, False, "/api")
+
+
+def test_dev_mode_without_a_token() -> None:
+    with pytest.raises(CLIError) as caught:
+        load_settings(Overrides(dev=True), {})
+
+    assert caught.value.message == "OCTOXLABS_DEV_TOKEN or OCTOXLABS_TOKEN is not set"
+    assert caught.value.hint is not None
+    assert "OCTOXLABS_DEV_TOKEN" in caught.value.hint

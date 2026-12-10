@@ -15,7 +15,10 @@ from typer.core import TyperGroup
 from octoxlabs_cli import inventories
 from octoxlabs_cli._version import __version__
 from octoxlabs_cli.commands import (
+    adapters,
+    api,
     cases,
+    connectors,
     contexts,
     dashboards,
     devices,
@@ -30,6 +33,9 @@ from octoxlabs_cli.commands import (
 )
 from octoxlabs_cli.env import (
     ENV_DEBUG,
+    ENV_DEV,
+    ENV_DEV_TOKEN,
+    ENV_DEV_URL,
     ENV_NO_TOKEN_CACHE,
     ENV_NO_UPDATE_CHECK,
     ENV_OUTPUT,
@@ -40,7 +46,7 @@ from octoxlabs_cli.env import (
 )
 from octoxlabs_cli.errors import CLIError, describe
 from octoxlabs_cli.output import Output, OutputFormat
-from octoxlabs_cli.settings import Overrides, env_flag, parse_seconds
+from octoxlabs_cli.settings import DEV_URL, Overrides, env_flag, parse_seconds
 from octoxlabs_cli.state import State
 from octoxlabs_cli.updates import UpdateNotice
 
@@ -61,6 +67,12 @@ EPILOG = f"""[bold]Environment variables[/bold]
   {ENV_TIMEOUT}          Seconds to wait for the server
   {ENV_DEBUG}            true to log HTTP requests to standard error
   {ENV_NO_UPDATE_CHECK}  true to stop looking for new versions
+
+[bold]Developer mode[/bold]
+
+  {ENV_DEV}              true to work with a backend's development server, as --dev does
+  {ENV_DEV_URL}          Its address; {DEV_URL} by default. The API is at its root, without /api
+  {ENV_DEV_TOKEN}        Its API token; {ENV_TOKEN} when unset
 
 [bold]Exit codes[/bold]
 
@@ -102,7 +114,11 @@ app = typer.Typer(
 app.command(epilog=ping.EPILOG)(ping.ping)
 app.command(epilog=whoami.EPILOG)(whoami.whoami)
 app.command(epilog=upgrade.EPILOG)(upgrade.upgrade)
+app.command(epilog=api.EPILOG, rich_help_panel="Developer")(api.api)
 app.add_typer(discoveries.app)
+app.add_typer(adapters.adapters_app)
+app.add_typer(adapters.connections_app)
+app.add_typer(connectors.app)
 for spec in inventories.SPECS:
     group = inventory.inventory_app(spec)
     if spec is inventories.DEVICES:
@@ -167,8 +183,21 @@ def root(
     ] = False,
     debug: Annotated[
         bool,
-        typer.Option("--debug", help=f"Log HTTP requests to standard error. Overrides {ENV_DEBUG}."),
+        typer.Option(
+            "--debug",
+            help=f"Log HTTP requests, their bodies with secrets hidden, and timings to standard error. "
+            f"Overrides {ENV_DEBUG}.",
+        ),
     ] = False,
+    dev: Annotated[
+        bool | None,
+        typer.Option(
+            "--dev/--no-dev",
+            help=f"Work with a backend's development server at {ENV_DEV_URL} ({DEV_URL} by default), which "
+            f"serves the API without /api, with the token in {ENV_DEV_TOKEN}. Overrides {ENV_DEV}.",
+            show_default=False,
+        ),
+    ] = None,
     version: Annotated[
         bool,
         typer.Option("--version", "-v", callback=_show_version, is_eager=True, help="Show the versions and exit."),
@@ -179,6 +208,7 @@ def root(
         verify_ssl=verify_ssl,
         token_cache=False if no_token_cache else None,
         timeout=timeout,
+        dev=dev,
     )
     state = State(overrides=overrides)
     _configure_logging(debug=debug or env_flag(state.environ, ENV_DEBUG, default=False))

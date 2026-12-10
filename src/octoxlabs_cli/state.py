@@ -45,6 +45,7 @@ class State:
                 settings.token,
                 verify=settings.verify_ssl,
                 user_agent=USER_AGENT,
+                api_prefix=settings.api_prefix,
                 token_cache=FileTokenCache(default_directory(self.environ)) if settings.token_cache else None,
             )
             # Without a timeout of its own, the client keeps the SDK's defaults.
@@ -53,6 +54,8 @@ class State:
 
     def configured_url(self) -> str | None:
         """The instance's address, if one is set, without failing when the settings are incomplete."""
+        if self._settings is not None:
+            return self._settings.url
         return self.overrides.url or env_value(self.environ, ENV_URL)
 
     def close(self) -> None:

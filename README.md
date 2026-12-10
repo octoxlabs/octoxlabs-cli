@@ -94,6 +94,7 @@ Settings come from command-line options first, then from environment variables.
 | `OCTOXLABS_TIMEOUT`        | `--timeout`                         | Seconds to wait for the server. Default: 10 to connect, 60 for an answer. |
 | `OCTOXLABS_DEBUG`          | `--debug`                           | Log HTTP requests to standard error. Default: `false`.       |
 | `OCTOXLABS_NO_UPDATE_CHECK` |                                    | Do not look for new versions on PyPI. Default: `false`.      |
+| `OCTOXLABS_DEV`            | `--dev` / `--no-dev`                | Developer mode: talk to a backend run locally. Default: `false`. |
 
 The token has no option on purpose: command-line arguments end up in the shell history and in process listings.
 
@@ -102,6 +103,21 @@ Options that apply to every command come before the command, and the others afte
 ```shell
 octoxlabs --url https://octox.example.com ping --output json
 ```
+
+### Developer mode
+
+For working on the backend itself, developer mode talks to Django's development server, which serves the API without
+the `/api` prefix the web server adds in front of it:
+
+```shell
+export OCTOXLABS_DEV=true                          # or --dev on each command
+export OCTOXLABS_DEV_URL=http://localhost:8000     # the default
+export OCTOXLABS_DEV_TOKEN=...                     # a token of the local backend; OCTOXLABS_TOKEN when unset
+octoxlabs ping
+```
+
+In developer mode `OCTOXLABS_DEV_URL` and `OCTOXLABS_DEV_TOKEN` take the place of `OCTOXLABS_URL` and `OCTOXLABS_TOKEN`,
+so the settings of a real instance can stay in the environment; `--no-dev` uses them for one command.
 
 ### TLS and proxies
 
@@ -115,6 +131,12 @@ The CLI uses the proxy in `HTTPS_PROXY`, and skips it for the hosts in `NO_PROXY
 `--timeout` sets how long the CLI waits for the server to accept a connection, and then for each answer. A failed
 connection is tried three times in all, so a server that cannot be reached fails after about three timeouts. A
 short timeout makes scripts and agents fail fast; a long one suits slow operations, such as testing a connection.
+
+### Debugging
+
+`--debug` (or `OCTOXLABS_DEBUG=true`) writes each request to standard error: its method, address, status and time,
+and the bodies sent and received, with passwords, tokens, keys and other secrets replaced by `***`. When a backend
+run with `DEBUG=True` answers with its HTML error page, the CLI shows the exception and where it was raised instead.
 
 ## Output
 
@@ -139,6 +161,58 @@ octoxlabs ping -o json
   "elapsed_ms": 85
 }
 ```
+
+## Adapters and connections
+
+An adapter is an integration, such as Active Directory or AWS; a connection is one configured account of it.
+
+```shell
+octoxlabs adapters list --configured              # adapters that have connections
+octoxlabs adapters get active-directory
+octoxlabs adapters options active-directory      # the settings its connections take
+
+octoxlabs connections list --adapter aws --failing
+octoxlabs connections get 13                      # secrets that are set read as **********
+octoxlabs connections create --adapter active-directory --name dc01 \
+    --option dc_name=dc01.example.com --option user=svc_octox --secret password
+octoxlabs connections update 13 --option page_size=500 --clear-option proxy
+octoxlabs connections enable 13 14                # or --adapter aws, or --all
+octoxlabs connections delete 13
+```
+
+Settings are checked against the adapter's options before anything is sent: an unknown name, a value of the wrong
+type or a missing required setting ends with exit code 2 and names what the adapter takes. `--option NAME=VALUE`
+takes lists comma-separated and booleans as `true` or `false`; `--option-file NAME=PATH` reads a setting from a file,
+such as a keytab or a certificate; `--options-file FILE` takes them all as a JSON object, secrets included.
+`--secret NAME` asks for a secret without showing it at a terminal, and reads it from standard input otherwise, so
+that secrets stay out of the shell history.
+
+`update` changes only what is given; the other settings keep their values. Changing a setting that names a host,
+such as `host` or `url`, sends the connection's secrets there, so the CLI asks for its secrets again with it.
+
+```shell
+octoxlabs connections test 13                     # one connection, at once
+octoxlabs connections test --adapter aws --wait   # many, in the background
+octoxlabs connections test --all --wait -o json   # every enabled connection
+octoxlabs connections test-job 3f2a... --wait     # a background test started earlier
+```
+
+Tests use the saved settings, and exit with code 11 when a connection fails.
+
+### Connectors
+
+Connectors are the services that run adapters. Each installation has its own; more can run near the sources, such as
+in a network the server cannot reach.
+
+```shell
+octoxlabs connectors list
+octoxlabs connectors create --name dmz --url https://connector.dmz.example.com --token-stdin
+octoxlabs connectors update 2 --proxy http://proxy:3128 --proxy-username octox --proxy-password-stdin
+octoxlabs connectors test 2
+octoxlabs connectors delete 2
+```
+
+A connector's token is never shown, and it is read from standard input or a hidden prompt.
 
 ## Discoveries
 
@@ -351,6 +425,24 @@ octoxlabs dashboards data 2 | jq '.charts[] | {name, rows: [.rows[] | {label, co
 ```
 
 As a table, `dashboards data` shows one line per chart and widget. Dashboards are read-only here.
+
+## Calling the API directly
+
+`octoxlabs api` sends a request to any endpoint, for what the commands do not cover yet. It signs in like the other
+commands, writes the response, and ends with the same exit codes:
+
+```shell
+octoxlabs api /discoveries/last
+octoxlabs api /adapters/connections -f enabled=true --paginate -o jsonl
+octoxlabs api POST /reports/reports --input report.json
+octoxlabs api PATCH /adapters/connections/13 -F enabled=false
+octoxlabs api /discoveries/download/158 -O discovery-158.log
+```
+
+Paths are written without `/api`, so the same command works in developer mode. `-f key=value` adds a string, and
+`-F key=value` a JSON value (`-F ids=[1,2]`, `-F on=true`), or a file's text with `@FILE`. Fields are query
+parameters of a `GET`, and the JSON body of other methods; `--input` gives a body from a file, or `-` for standard
+input. `--paginate` follows the pages of a list and writes every result.
 
 ## Settings
 
