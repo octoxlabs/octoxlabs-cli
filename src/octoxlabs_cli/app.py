@@ -19,6 +19,7 @@ from octoxlabs_cli.commands import (
     adapters,
     api,
     cases,
+    companies,
     connectors,
     contexts,
     dashboards,
@@ -136,6 +137,7 @@ app.add_typer(dashboards.app)
 app.add_typer(contexts.tags_app)
 app.add_typer(activities.app)
 app.add_typer(settings.app)
+app.add_typer(companies.app)
 app.command("export", epilog=transfers.EXPORT_EPILOG)(transfers.export)
 app.command("import", epilog=transfers.IMPORT_EPILOG)(transfers.import_)
 

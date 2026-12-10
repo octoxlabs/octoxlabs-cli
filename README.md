@@ -525,6 +525,20 @@ Paths are written without `/api`, so the same command works in developer mode. `
 parameters of a `GET`, and the JSON body of other methods; `--input` gives a body from a file, or `-` for standard
 input. `--paginate` follows the pages of a list and writes every result.
 
+## Companies
+
+On an installation that serves several companies, such as a partner's that runs one for each customer, the
+companies and the domains they are served on can be listed:
+
+```shell
+octoxlabs companies list
+octoxlabs companies get acme                  # by id or exact name, with its domains
+octoxlabs companies domains list --company acme
+```
+
+Run these against the main host, the address you sign in to before you switch company: a company's own address does
+not serve them, and the commands say so when `OCTOXLABS_URL` points at one.
+
 ## Settings
 
 `octoxlabs settings` manages the platform's users, the groups that grant normal users their permissions and adapters,

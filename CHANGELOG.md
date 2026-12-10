@@ -28,6 +28,8 @@ All notable changes to this project are documented here. The format follows
 - `octoxlabs export KIND` and `octoxlabs import FILE`: move dashboards, queries, workflows, profiles, policies,
   report schedules, tags, notes, groups or users between installations as JSON files. `import --preview` shows what
   a file holds and which saved queries it would replace; replacing them asks first.
+- `octoxlabs companies list|get` and `octoxlabs companies domains list`: the companies of a multi-tenant
+  installation and their domains. They run against the main host, and say so when given a company's address.
 - `octoxlabs api [METHOD] PATH`: a request to any endpoint, with fields, a body from a file, `--paginate` and `-O`.
 - Developer mode, `--dev` or `OCTOXLABS_DEV=true`: talks to a backend run locally, at `OCTOXLABS_DEV_URL`
   (`http://localhost:8000` by default) with `OCTOXLABS_DEV_TOKEN`, without the `/api` prefix.
