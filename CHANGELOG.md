@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A file the CLI cannot read or write, such as a `--description-file` that is not there or an `-O` path in a folder
+  that is missing or read-only, ends the command with an error message and exit code 1 instead of a traceback.
+
 ## [0.9.0.dev0] - 2026-12-09
 
 ### Added

@@ -418,6 +418,11 @@ def _save(out: Output, client: OctoxLabs, report_id: int, file: Path, *, force: 
             exit_code=ExitCode.USAGE,
             hint="Pass --force to replace it, or give -O another path.",
         ) from None
+    except OSError as error:
+        raise CLIError(
+            f"Could not save report {report_id} to {file}: {error.strerror or error}",
+            hint="Give -O a path you can write to.",
+        ) from None
     out.message(f"Saved report {report_id} to {path}")
 
 

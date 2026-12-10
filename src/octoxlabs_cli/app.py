@@ -79,7 +79,9 @@ class RootGroup(TyperGroup):
     def invoke(self, ctx: Any) -> Any:  # Any: Typer's own Context base class is private.
         try:
             return super().invoke(ctx)
-        except (CLIError, OctoxLabsError) as error:
+        except BrokenPipeError:
+            raise
+        except (CLIError, OctoxLabsError, OSError) as error:
             logger.debug("The command failed", exc_info=error)
             state = ctx.find_object(State)
             failure = describe(error, url=state.configured_url() if state else None)

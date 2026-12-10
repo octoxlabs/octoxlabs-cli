@@ -966,3 +966,13 @@ def test_rules_delete_and_run(mocked: responses.RequestsMock) -> None:
     ran = run("cases", "rules", "run", "5")
     assert output(ran) == {"rule": 5, "queued": True}
     assert "octoxlabs cases rules get 5" in ran.stderr
+
+
+def test_create_reports_a_description_file_that_is_not_there(tmp_path: Any) -> None:
+    missing = tmp_path / "missing.txt"
+
+    result = run("cases", "create", "-t", "T", "--description-file", str(missing))
+
+    assert result.exit_code == ExitCode.ERROR
+    assert f"{missing}: No such file or directory" in error_text(result)
+    assert "Traceback" not in result.output + result.stderr

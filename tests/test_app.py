@@ -9,9 +9,10 @@ from unittest import mock
 import octoxlabs
 import pytest
 import responses
+from typer.core import TyperGroup
 
 from octoxlabs_cli import __version__
-from octoxlabs_cli.app import _configure_logging, _StderrHandler
+from octoxlabs_cli.app import RootGroup, _configure_logging, _StderrHandler
 from octoxlabs_cli.errors import ExitCode
 from octoxlabs_cli.updates import UpdateCheckError, UpdateNotice
 from tests.conftest import PING_URL, run
@@ -156,3 +157,14 @@ def test_runs_as_a_module(monkeypatch: pytest.MonkeyPatch, capsys: pytest.Captur
         runpy.run_module("octoxlabs_cli", run_name="__main__")
     assert exited.value.code == 0
     assert capsys.readouterr().out.startswith(f"octoxlabs-cli {__version__}")
+
+
+def test_a_closed_pipe_is_left_to_typer(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Typer ends the run quietly when the reader of a pipe goes away; it is not reported as a file error.
+    def closed_pipe(self: object, ctx: object) -> None:
+        raise BrokenPipeError
+
+    monkeypatch.setattr(TyperGroup, "invoke", closed_pipe)
+
+    with pytest.raises(BrokenPipeError):
+        RootGroup(name="octoxlabs").invoke(mock.Mock())

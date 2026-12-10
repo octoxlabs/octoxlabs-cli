@@ -384,3 +384,14 @@ def test_schedules_list(mocked: responses.RequestsMock) -> None:
 
     assert result.exit_code == 0
     assert "Weekly Linux" in result.stdout
+
+
+def test_download_to_a_path_that_cannot_be_written(mocked: responses.RequestsMock, tmp_path: Path) -> None:
+    zip_answer(mocked)
+    target = tmp_path / "missing" / "out.zip"
+
+    result = run("reports", "download", "7", "-O", str(target))
+
+    assert result.exit_code == ExitCode.ERROR
+    assert f"Could not save report 7 to {target}" in error_text(result)
+    assert "Traceback" not in result.output + result.stderr

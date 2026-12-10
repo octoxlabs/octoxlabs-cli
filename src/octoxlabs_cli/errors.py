@@ -125,6 +125,9 @@ def describe(error: Exception, *, url: str | None = None) -> Failure:
                 return Failure(str(error), exit_code, hint)
     if isinstance(error, OctoxLabsError):
         return Failure(str(error), ExitCode.ERROR)
+    if isinstance(error, OSError):  # a file the command reads or writes
+        where = f"{error.filename}: " if error.filename else ""
+        return Failure(f"{where}{error.strerror or error}", ExitCode.ERROR)
     raise TypeError(f"Cannot describe {type(error).__name__}") from error
 
 
