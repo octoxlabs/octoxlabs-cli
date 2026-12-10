@@ -488,6 +488,25 @@ octoxlabs activities system clear --level debug  # asks first; --yes in scripts
 `--source` takes an adapter's slug, or a part of the platform, such as `discovery`. The whole log of a discovery
 downloads as a file with `octoxlabs discoveries logs ID`.
 
+## Export and import
+
+`octoxlabs export` saves records of a kind as a JSON file, the same file the web interface's Export/Import writes,
+and `octoxlabs import` creates them on another installation:
+
+```shell
+octoxlabs export queries                              # every saved query, to queries-<date>-<id>.json
+octoxlabs export dashboards --id 3 --id 7 -O dashboards.json
+octoxlabs import dashboards.json --preview            # what it would do; imports nothing
+octoxlabs import dashboards.json --wait
+octoxlabs import --status 1a2b3c --wait               # an import started earlier
+```
+
+Kinds: `dashboards`, `queries`, `workflows`, `profiles`, `policies`, `report-schedules`, `tags`, `notes`, `groups`
+and `users`. Dashboards and queries bring the saved queries they use. A saved query whose id is on the installation
+already is replaced with the file's version, so `import` asks first; without a terminal it needs `--yes`. The
+records are created in the background: with `--wait`, the command ends with exit code 11 when the import failed or
+left records out, and the `errors` field says why. Files up to 50 MB are taken; those over 4 MB go up in parts.
+
 ## Calling the API directly
 
 `octoxlabs api` sends a request to any endpoint, for what the commands do not cover yet. It signs in like the other

@@ -29,6 +29,7 @@ from octoxlabs_cli.commands import (
     queries,
     reports,
     settings,
+    transfers,
     upgrade,
     whoami,
 )
@@ -135,6 +136,8 @@ app.add_typer(dashboards.app)
 app.add_typer(contexts.tags_app)
 app.add_typer(activities.app)
 app.add_typer(settings.app)
+app.command("export", epilog=transfers.EXPORT_EPILOG)(transfers.export)
+app.command("import", epilog=transfers.IMPORT_EPILOG)(transfers.import_)
 
 
 def _check_timeout(value: float | None) -> float | None:
