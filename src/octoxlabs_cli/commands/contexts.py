@@ -1,8 +1,9 @@
 """Tags, notes and owners of inventory records.
 
-Every inventory has ``tags``, ``notes`` and ``owner`` commands for its records, built by :func:`record_tags_app`,
-:func:`record_notes_app` and :func:`record_owner_app`; ``octoxlabs tags`` manages the tags themselves. A record is
-named by the id that the inventory's ``get`` takes, such as the hostname of a device.
+Every inventory has ``tags`` and ``notes`` commands for its records, built by :func:`record_tags_app` and
+:func:`record_notes_app`, and devices have ``owner`` too, built by :func:`record_owner_app`; ``octoxlabs tags``
+manages the tags themselves. A record is named by the id that the inventory's ``get`` takes, such as the hostname of
+a device.
 """
 
 # No "from __future__ import annotations": the commands are built in functions, and Typer must be able to resolve

@@ -16,6 +16,7 @@ from typing import Annotated, Any, Final
 
 import typer
 from octoxlabs import NotFoundError, OctoxLabs
+from octoxlabs.models import Inventory
 from octoxlabs.resources.inventory import InventoryResource
 
 from octoxlabs_cli import inventories
@@ -298,7 +299,8 @@ Fields with an exact match can be compared whole, as in {spec.example_query}.
 
     app.add_typer(record_tags_app(spec))
     app.add_typer(record_notes_app(spec))
-    app.add_typer(record_owner_app(spec))
+    if spec.inventory is Inventory.DEVICE:
+        app.add_typer(record_owner_app(spec))
     app.add_typer(record_columns_app(spec))
     return app
 

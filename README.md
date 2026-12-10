@@ -330,7 +330,7 @@ octoxlabs settings owners apply                          # rewrite owners now, n
 ```
 
 Users go by username, id or `me`, teams by name or id; `none` takes one off. The user and the team need an email
-address. Every inventory has `owner`.
+address.
 
 ### Device relations and merge recommendations
 
