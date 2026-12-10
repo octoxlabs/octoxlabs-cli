@@ -15,6 +15,7 @@ from typer.core import TyperGroup
 from octoxlabs_cli import inventories
 from octoxlabs_cli._version import __version__
 from octoxlabs_cli.commands import (
+    activities,
     adapters,
     api,
     cases,
@@ -132,6 +133,7 @@ app.add_typer(cases.app)
 app.add_typer(reports.app)
 app.add_typer(dashboards.app)
 app.add_typer(contexts.tags_app)
+app.add_typer(activities.app)
 app.add_typer(settings.app)
 
 

@@ -15,6 +15,9 @@ All notable changes to this project are documented here. The format follows
   `--option-file`. `update` changes only what is given, and asks for the secrets again when a host setting changes.
   Many connections are tested in the background, with `--wait` to wait for them.
 - `octoxlabs connectors list|get|create|update|test|delete`, without ever showing a connector's token.
+- `octoxlabs activities list|get|verbs`: what users did, by user, level, kind or words, and
+  `octoxlabs activities system list|clear`: the platform's system logs, by level, source, module, discovery or text.
+- `octoxlabs discoveries logs ID`: a discovery's logs as a file, or on standard output with `-O -`.
 - `octoxlabs api [METHOD] PATH`: a request to any endpoint, with fields, a body from a file, `--paginate` and `-O`.
 - Developer mode, `--dev` or `OCTOXLABS_DEV=true`: talks to a backend run locally, at `OCTOXLABS_DEV_URL`
   (`http://localhost:8000` by default) with `OCTOXLABS_DEV_TOKEN`, without the `/api` prefix.

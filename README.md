@@ -229,6 +229,9 @@ octoxlabs discoveries start                       # every enabled connection
 octoxlabs discoveries start -c 12 -c 15           # only these connections
 octoxlabs discoveries start --wait                # and wait for it to finish
 octoxlabs discoveries wait 158 --wait-timeout 3600
+
+octoxlabs discoveries logs 158                    # its logs, saved here under the server's name
+octoxlabs discoveries logs 158 -O - --level error | less
 ```
 
 A discovery started while another one runs waits with the `pending` status. `--wait` and `discoveries wait` check the
@@ -426,6 +429,23 @@ octoxlabs dashboards data 2 | jq '.charts[] | {name, rows: [.rows[] | {label, co
 
 As a table, `dashboards data` shows one line per chart and widget. Dashboards are read-only here.
 
+## Activities and system logs
+
+```shell
+octoxlabs activities list --user admin --level error
+octoxlabs activities list --verb "logged in unsuccessfully" --all -o jsonl
+octoxlabs activities list --anonymous            # not signed in, or users since deleted
+octoxlabs activities verbs                       # the kinds of activity, for --verb
+octoxlabs activities get 884                     # with the record it was about
+
+octoxlabs activities system list --discovery 158 --level warning
+octoxlabs activities system list --source aws-eks --text "timed out"
+octoxlabs activities system clear --level debug  # asks first; --yes in scripts
+```
+
+`--source` takes an adapter's slug, or a part of the platform, such as `discovery`. The whole log of a discovery
+downloads as a file with `octoxlabs discoveries logs ID`.
+
 ## Calling the API directly
 
 `octoxlabs api` sends a request to any endpoint, for what the commands do not cover yet. It signs in like the other
@@ -436,7 +456,7 @@ octoxlabs api /discoveries/last
 octoxlabs api /adapters/connections -f enabled=true --paginate -o jsonl
 octoxlabs api POST /reports/reports --input report.json
 octoxlabs api PATCH /adapters/connections/13 -F enabled=false
-octoxlabs api /discoveries/download/158 -O discovery-158.log
+octoxlabs api POST /discoveries/download -F discovery_id=158 -O discovery-158.log
 ```
 
 Paths are written without `/api`, so the same command works in developer mode. `-f key=value` adds a string, and

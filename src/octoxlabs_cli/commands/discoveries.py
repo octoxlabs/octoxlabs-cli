@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
 from typing import Annotated, Any
 
 import typer
@@ -9,6 +11,7 @@ from octoxlabs import OctoxLabs, WaitTimeoutError
 from octoxlabs.models import Discovery, DiscoveryStatus
 
 from octoxlabs_cli.commands._options import IntervalOption, OutputOption, WaitTimeoutOption
+from octoxlabs_cli.commands.activities import LogLevel
 from octoxlabs_cli.errors import CLIError, ExitCode
 from octoxlabs_cli.listing import AllOption, LimitOption, Listing, PageOption, choose_window, mention_more
 from octoxlabs_cli.output import Column, Output
@@ -216,5 +219,83 @@ def _wait(out: Output, client: OctoxLabs, discovery_id: int, *, interval: float,
         raise CLIError(
             f"Discovery {discovery_id} ended with the status {discovery.status.name.lower()}",
             exit_code=ExitCode.JOB_FAILED,
-            hint="The discovery's logs in the web interface say why.",
+            hint=f"Its logs say why: octoxlabs discoveries logs {discovery_id} -O - --level error",
         )
+
+
+@app.command(
+    "logs",
+    epilog="""[bold]Examples[/bold]
+
+  octoxlabs discoveries logs 158                     # saved here, as discovery-158-....log
+  octoxlabs discoveries logs 158 -O logs/
+  octoxlabs discoveries logs 158 -O - --level error
+  octoxlabs discoveries logs 158 -O - | grep -i timeout
+  octoxlabs discoveries logs 158 --source aws-eks -O aws-eks.log --force
+
+A long discovery has many logs: the server may take minutes to send them.
+""",
+)
+def download_logs(
+    ctx: typer.Context,
+    discovery_id: Annotated[int, typer.Argument(metavar="ID", help="The discovery's id.")],
+    file: Annotated[
+        Path | None,
+        typer.Option(
+            "--file",
+            "-O",
+            metavar="PATH",
+            show_default=False,
+            help="Where to save the logs: a directory (the current one by default) or a file name; - writes them "
+            "to standard output.",
+        ),
+    ] = None,
+    force: Annotated[bool, typer.Option("--force", help="Replace a file that is there already.")] = False,
+    level: Annotated[
+        LogLevel | None, typer.Option("--level", show_default=False, help="Only logs of this level.")
+    ] = None,
+    source: Annotated[
+        str | None,
+        typer.Option(
+            "--source",
+            "--adapter",
+            metavar="SOURCE",
+            show_default=False,
+            help="Only the logs of this adapter, by its slug, or of this part of the platform, such as discovery.",
+        ),
+    ] = None,
+    module: Annotated[str | None, typer.Option(show_default=False, help="Only the logs of this module.")] = None,
+    text: Annotated[
+        str | None, typer.Option("--text", "-s", show_default=False, help="Only logs whose message holds this phrase.")
+    ] = None,
+    output: OutputOption = None,
+) -> None:
+    """Download a discovery's logs as a text file, one log a line, like Download Discovery Log in the web."""
+    out = Output.choose(output)
+    client = get_state(ctx).client
+    filters: dict[str, Any] = {
+        "level": level.value.upper() if level else None,
+        "source": source,
+        "module": module,
+        "text": text,
+    }
+    target = file or Path()
+    if str(target) == "-":
+        sys.stdout.flush()
+        client.discoveries.download_logs_to(discovery_id, sys.stdout.buffer, **filters)
+        sys.stdout.buffer.flush()
+        return
+    try:
+        path = client.discoveries.download_logs(discovery_id, target, overwrite=force, **filters)
+    except FileExistsError as error:
+        raise CLIError(
+            f"{error.filename} is there already",
+            exit_code=ExitCode.USAGE,
+            hint="Pass --force to replace it, or give -O another path.",
+        ) from None
+    except OSError as error:
+        raise CLIError(
+            f"Could not save the logs of discovery {discovery_id} to {target}: {error.strerror or error}",
+            hint="Give -O a path you can write to.",
+        ) from None
+    out.message(f"Saved the logs of discovery {discovery_id} to {path}")
