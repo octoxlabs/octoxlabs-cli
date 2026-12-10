@@ -22,6 +22,9 @@ All notable changes to this project are documented here. The format follows
   or monthly, change when it runs, and list what it made.
 - `octoxlabs reports create --to --cc --subject --body`: mail the report once it is made.
 - `octoxlabs reports download ID...`: several reports download as one zip; `--wait` waits for them first.
+- `octoxlabs settings avm get|update|test`: the AVM service that enriches vulnerabilities; the token is never shown.
+- Asset owners: `octoxlabs settings owners sources|rules|apply`, `octoxlabs queries owner get|set|remove`, and
+  `owner get|set|remove` in every inventory, such as `octoxlabs devices owner set web-01 --user ada --team SOC`.
 - `octoxlabs api [METHOD] PATH`: a request to any endpoint, with fields, a body from a file, `--paginate` and `-O`.
 - Developer mode, `--dev` or `OCTOXLABS_DEV=true`: talks to a backend run locally, at `OCTOXLABS_DEV_URL`
   (`http://localhost:8000` by default) with `OCTOXLABS_DEV_TOKEN`, without the `/api` prefix.

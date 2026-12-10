@@ -576,3 +576,122 @@ def test_a_test_syslog_message_needs_a_server(mocked: responses.RequestsMock) ->
 
     assert result.exit_code == ExitCode.ERROR
     assert "Syslog is off: no server is set" in result.stderr
+
+
+# -- AVM ------------------------------------------------------------------------------------------------------------
+
+
+AVM = {
+    "http_proxy": "",
+    "https_proxy": "http://proxy:3128",
+    "proxy_username": "octox",
+    "proxy_password": "**********",
+    "last_check": True,
+    "avm_token": "0123456789abcdef0123456789abcdef01234567",
+    "enabled": True,
+    "enrichment_filter": None,
+}
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_avm_never_shows_the_token(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{URL}/avm", json=AVM)
+
+    result = run("settings", "avm", "get")
+
+    assert json.loads(result.stdout) == {
+        "enabled": True,
+        "has_token": True,
+        "http_proxy": None,
+        "https_proxy": "http://proxy:3128",
+        "proxy_username": "octox",
+        "has_proxy_password": True,
+        "enrichment_query_id": None,
+        "last_check_ok": True,
+    }
+    assert "0123456789abcdef" not in result.stdout
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_update_avm(mocked: responses.RequestsMock) -> None:
+    updated = mocked.patch(f"{URL}/avm", json=AVM)
+
+    result = run(
+        "settings", "avm", "update", "--disable", "--token-stdin", "--enrichment-query", "q-1", "-o", "table",
+        stdin="t0ken\n",
+    )  # fmt: skip
+    cleared = run("settings", "avm", "update", "--enrichment-query", "NONE", "--http-proxy", "")
+
+    assert result.exit_code == 0, result.stderr
+    assert result.stdout == "Updated the AVM configuration\n"
+    assert sent(updated.calls[0]) == {"enabled": False, "avm_token": "t0ken", "enrichment_filter": "q-1"}
+    assert cleared.exit_code == 0, cleared.stderr
+    assert sent(updated.calls[1]) == {"http_proxy": "", "enrichment_filter": None}
+
+
+@pytest.mark.usefixtures("token_exchange")
+@pytest.mark.parametrize(
+    ("options", "stored", "warns"),
+    [
+        (["--https-proxy", "http://other:3128"], AVM, True),
+        (["--https-proxy", "http://proxy:3128"], AVM, False),
+        (["--http-proxy", "http://other:3128"], AVM | {"proxy_password": ""}, False),
+    ],
+)
+def test_moving_the_avm_proxy_without_its_password_warns(
+    mocked: responses.RequestsMock, options: list[str], stored: dict[str, Any], warns: bool
+) -> None:
+    mocked.get(f"{URL}/avm", json=stored)
+    mocked.patch(f"{URL}/avm", json=AVM)
+
+    result = run("settings", "avm", "update", *options)
+
+    assert result.exit_code == 0, result.stderr
+    assert ("The stored proxy password stays" in " ".join(result.stderr.split())) is warns
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_update_avm_with_the_proxy_password(mocked: responses.RequestsMock) -> None:
+    updated = mocked.patch(f"{URL}/avm", json=AVM)
+
+    result = run(
+        "settings", "avm", "update", "--https-proxy", "http://other:3128", "--proxy-password-stdin", stdin="p\n"
+    )
+
+    assert result.exit_code == 0, result.stderr
+    assert sent(updated.calls[0]) == {"https_proxy": "http://other:3128", "proxy_password": "p"}
+
+
+@pytest.mark.parametrize(
+    ("options", "message"),
+    [
+        ([], "give at least one of --enable"),
+        (["--token-stdin", "--proxy-password-stdin"], "standard input holds one secret"),
+    ],
+)
+def test_avm_update_usage_errors(options: list[str], message: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("COLUMNS", "200")
+
+    result = run("settings", "avm", "update", *options, stdin="x\n")
+
+    assert result.exit_code == ExitCode.USAGE
+    assert message in " ".join(result.stderr.split())
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_avm_test(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{URL}/avm", json=AVM)
+    mocked.post(f"{URL}/avm", json={"detail": "Successfully connect to AVM Server"})
+    mocked.get(f"{URL}/avm", json=AVM)
+    mocked.post(f"{URL}/avm", status=400, json={"detail": "Failed to connect AVM Server"})
+    mocked.get(f"{URL}/avm", json=AVM | {"avm_token": None})
+
+    passed = run("settings", "avm", "test", "-o", "table")
+    failed = run("settings", "avm", "test")
+    unset = run("settings", "avm", "test")
+
+    assert (passed.exit_code, passed.stdout) == (0, "Successfully connect to AVM Server\n")
+    assert failed.exit_code == ExitCode.BAD_REQUEST
+    assert "Failed to connect AVM Server" in failed.stderr
+    assert unset.exit_code == ExitCode.ERROR
+    assert "No AVM token is set" in unset.stderr

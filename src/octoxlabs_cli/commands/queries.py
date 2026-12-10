@@ -8,6 +8,7 @@ import typer
 from octoxlabs.models import Query
 
 from octoxlabs_cli import inventories
+from octoxlabs_cli.commands import owners
 from octoxlabs_cli.commands._options import OutputOption
 from octoxlabs_cli.listing import AllOption, LimitOption, Listing, PageOption, choose_window, mention_more
 from octoxlabs_cli.output import Column, Output
@@ -21,6 +22,7 @@ app = typer.Typer(
     no_args_is_help=True,
     rich_markup_mode="rich",
 )
+app.add_typer(owners.query_owner_app)
 
 COLUMNS = (
     Column("id", "ID"),

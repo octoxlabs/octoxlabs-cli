@@ -21,7 +21,7 @@ from octoxlabs.resources.inventory import InventoryResource
 from octoxlabs_cli import inventories
 from octoxlabs_cli.commands._options import OutputOption
 from octoxlabs_cli.commands.columns import record_columns_app
-from octoxlabs_cli.commands.contexts import record_notes_app, record_tags_app
+from octoxlabs_cli.commands.contexts import record_notes_app, record_owner_app, record_tags_app
 from octoxlabs_cli.errors import CLIError, ExitCode
 from octoxlabs_cli.inventories import InventorySpec
 from octoxlabs_cli.listing import AllOption, LimitOption, Listing, PageOption, choose_window, mention_more
@@ -298,6 +298,7 @@ Fields with an exact match can be compared whole, as in {spec.example_query}.
 
     app.add_typer(record_tags_app(spec))
     app.add_typer(record_notes_app(spec))
+    app.add_typer(record_owner_app(spec))
     app.add_typer(record_columns_app(spec))
     return app
 

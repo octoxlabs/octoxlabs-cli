@@ -312,6 +312,26 @@ octoxlabs tags delete 7                                  # and takes it off ever
 Records show tags and notes in their `Tags` and `Note` fields a few seconds later. A record that matches a saved
 query with a tag keeps the tag after `tags remove`.
 
+### Owners
+
+A record's `Owner` and `OwnerGroup` fields hold the email of a user and of a team. Each discovery fills them from the
+inventory's source fields, then from the owner rules of saved queries (the rule higher in the list wins), then from
+owners picked by hand: a later step wins.
+
+```shell
+octoxlabs settings owners sources set devices --owner-field ManagedBy --team-field Department
+octoxlabs queries owner set 68d3dcf0-d6fd --user ada --team SOC
+octoxlabs settings owners rules list                     # in order
+octoxlabs settings owners rules move 7 --first
+octoxlabs devices owner set web-01 web-02 --user ada     # by hand, written at once
+octoxlabs devices owner get web-01
+octoxlabs devices owner remove web-01
+octoxlabs settings owners apply                          # rewrite owners now, not at the next discovery
+```
+
+Users go by username, id or `me`, teams by name or id; `none` takes one off. The user and the team need an email
+address. Every inventory has `owner`.
+
 ### Device relations and merge recommendations
 
 Only devices have them. A relation merges devices that are one machine but reach the inventory under several
@@ -529,12 +549,16 @@ printf '%s' "$SMTP_PASSWORD" | octoxlabs settings smtp update --host mail.exampl
 octoxlabs settings smtp test --to soc@example.com
 octoxlabs settings syslog update --host logs.example.com --protocol tcp
 octoxlabs settings syslog test
+
+printf '%s' "$AVM_TOKEN" | octoxlabs settings avm update --token-stdin --enable
+octoxlabs settings avm update --enrichment-query 5f0c2a1e-vulns   # enrich only what this query matches
+octoxlabs settings avm test
 ```
 
 Schedule times are in the server's time zone; a discovery runs every 15 or 30 minutes, or every 1 to 11 hours.
 `advanced update` takes the fields `advanced get` shows. The SMTP password is read only from standard input and never
 shown; the stored one is kept unless a new one is given, so give it again when moving to another mail server. The
-license key and text are never shown.
+license key and text, the AVM token and the AVM proxy password are never shown.
 
 ## Lists
 

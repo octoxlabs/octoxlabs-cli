@@ -1,8 +1,8 @@
-"""Tags and notes of inventory records.
+"""Tags, notes and owners of inventory records.
 
-Every inventory has ``tags`` and ``notes`` commands for its records, built by :func:`record_tags_app` and
-:func:`record_notes_app`; ``octoxlabs tags`` manages the tags themselves. A record is named by the id that the
-inventory's ``get`` takes, such as the hostname of a device.
+Every inventory has ``tags``, ``notes`` and ``owner`` commands for its records, built by :func:`record_tags_app`,
+:func:`record_notes_app` and :func:`record_owner_app`; ``octoxlabs tags`` manages the tags themselves. A record is
+named by the id that the inventory's ``get`` takes, such as the hostname of a device.
 """
 
 # No "from __future__ import annotations": the commands are built in functions, and Typer must be able to resolve
@@ -12,10 +12,11 @@ from datetime import datetime
 from typing import Annotated, Any
 
 import typer
-from octoxlabs import NotFoundError, OctoxLabs
+from octoxlabs import UNSET, NotFoundError, OctoxLabs
 from octoxlabs.models import Note, Tag
 
 from octoxlabs_cli import inventories
+from octoxlabs_cli.commands import owners
 from octoxlabs_cli.commands._options import OutputOption
 from octoxlabs_cli.errors import CLIError, ExitCode
 from octoxlabs_cli.inventories import InventorySpec
@@ -25,6 +26,7 @@ from octoxlabs_cli.prompts import confirm
 from octoxlabs_cli.state import get_state
 
 BACKGROUND = "Records show the change in searches a few seconds later."
+OWNER_COLUMNS = (Column("record", "Record"), Column("owner", "Owner"), Column("team", "Team"))
 
 TAG_COLUMNS = (
     Column("id", "ID"),
@@ -232,6 +234,114 @@ The text replaces the note the record has. {BACKGROUND}
         confirm(f"Delete the note of {record_id}: {note.text!r}?", yes=yes, action="Deleting a note")
         client.notes.delete(note.id)
         out.object({**note_record(note), "deleted": True}, summary=f"Deleted the note of {record_id}")
+
+    return app
+
+
+def record_owner_app(spec: InventorySpec) -> typer.Typer:
+    """``octoxlabs <inventory> owner``: the owner and team of records, picked by hand."""
+    app = typer.Typer(
+        name="owner",
+        help=f"The owner and team of {spec.name}: show them, pick them by hand, or take back what was picked.",
+        no_args_is_help=True,
+        rich_markup_mode="rich",
+    )
+    record_id_argument = Annotated[str, typer.Argument(metavar=spec.record_id, help=spec.record_id_help)]
+
+    @app.command("get", epilog=f"[bold]Examples[/bold]\n\n  octoxlabs {spec.name} owner get {spec.example_id}\n")
+    def get(ctx: typer.Context, record_id: record_id_argument, output: OutputOption = None) -> None:
+        """Show a record's owner and team, and whether they were picked by hand."""
+        out = Output.choose(output)
+        client = get_state(ctx).client
+        record = client.inventory[spec.inventory].get(record_id, fields=["Owner", "OwnerGroup"])
+        assignment = client.owner_assignments.of(record_id, inventory=spec.inventory)
+        out.object(
+            {
+                "record": record_id,
+                "inventory": spec.name,
+                "owner": record.get("Owner") or None,
+                "team": record.get("OwnerGroup") or None,
+                "picked_by_hand": assignment is not None,
+                "picked_owner": owners.owner_summary(assignment.owner) if assignment else None,
+                "picked_team": owners.owner_summary(assignment.team) if assignment else None,
+            }
+        )
+
+    @app.command(
+        "set",
+        epilog=f"""[bold]Examples[/bold]
+
+  octoxlabs {spec.name} owner set {spec.example_id} --user ada --team SOC
+  octoxlabs {spec.name} owner set {spec.example_id} --team none     # keep the owner, take the team off
+
+Up to 1,000 records at once. For one record, what is not given stays as it was picked; for several, it is taken
+off. What is picked by hand beats the source fields and the rules, and is written to the
+last discovery at once. The user and the team need an email address: records get it.
+""",
+    )
+    def set_owner(
+        ctx: typer.Context,
+        record_ids: Annotated[list[str], typer.Argument(metavar=f"{spec.record_id}...", help=spec.record_id_help)],
+        user: owners.UserOption = None,
+        team: owners.TeamOption = None,
+        output: OutputOption = None,
+    ) -> None:
+        """Pick the owner and team of records by hand."""
+        out = Output.choose(output)
+        if user is None and team is None:
+            raise typer.BadParameter("give --user, --team or both", param_hint="--user")
+        client = get_state(ctx).client
+        owner_id, team_id = owners.owner_ids(client, user, team)
+        ids = list(dict.fromkeys(record_ids))
+        if len(ids) == 1 and (owner_id is UNSET or team_id is UNSET):
+            current = client.owner_assignments.of(ids[0], inventory=spec.inventory)
+            if current is not None:
+                kept = (current.owner.id if current.owner else None, current.team.id if current.team else None)
+                owner_id = kept[0] if owner_id is UNSET else owner_id
+                team_id = kept[1] if team_id is UNSET else team_id
+        owners.need_an_owner(owner_id, team_id)
+        made = client.owner_assignments.assign(
+            ids, inventory=spec.inventory, owner_id=owners.given(owner_id), team_id=owners.given(team_id)
+        )
+        out.rows(
+            (
+                {
+                    "record": item.asset_id,
+                    "owner": item.owner.email if item.owner else None,
+                    "team": item.team.email if item.team else None,
+                }
+                for item in made
+            ),
+            OWNER_COLUMNS,
+        )
+        out.message(f"Picked the owner of {len(made)} {spec.name if len(made) != 1 else 'record'}")
+
+    @app.command(
+        "remove",
+        epilog=f"""[bold]Examples[/bold]
+
+  octoxlabs {spec.name} owner remove {spec.example_id}
+
+The record has no owner until the next discovery, or octoxlabs settings owners apply, fills it from the source
+fields and the rules.
+""",
+    )
+    def remove(
+        ctx: typer.Context, record_id: record_id_argument, yes: YesOption = False, output: OutputOption = None
+    ) -> None:
+        """Take back the owner and team picked by hand for a record."""
+        out = Output.choose(output)
+        client = get_state(ctx).client
+        assignment = client.owner_assignments.of(record_id, inventory=spec.inventory)
+        if assignment is None:
+            raise CLIError(
+                f"The owner of {record_id} was not picked by hand",
+                exit_code=ExitCode.NOT_FOUND,
+                hint="Its owner comes from the source fields or the rules: octoxlabs settings owners --help",
+            )
+        confirm(f"Take back the owner picked for {record_id}?", yes=yes, action="Removing an owner")
+        client.owner_assignments.delete(assignment.id)
+        out.object({"record": record_id, "removed": True}, summary=f"Took back the owner picked for {record_id}")
 
     return app
 

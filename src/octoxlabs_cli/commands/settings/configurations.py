@@ -1,4 +1,5 @@
-"""``octoxlabs settings advanced``, ``ldap``, ``smtp`` and ``syslog``: the platform's single-record configurations."""
+"""``octoxlabs settings advanced``, ``ldap``, ``smtp``, ``syslog`` and ``avm``: the platform's single-record
+configurations."""
 
 from __future__ import annotations
 
@@ -7,7 +8,8 @@ from enum import StrEnum
 from typing import Annotated, Any
 
 import typer
-from octoxlabs.models import LdapConfiguration, SmtpConfiguration, SyslogConfiguration
+from octoxlabs import UNSET
+from octoxlabs.models import AvmConfiguration, LdapConfiguration, SmtpConfiguration, SyslogConfiguration
 
 from octoxlabs_cli import prompts
 from octoxlabs_cli.commands._options import OutputOption
@@ -36,6 +38,13 @@ smtp_app = typer.Typer(
 syslog_app = typer.Typer(
     name="syslog",
     help="The syslog server the platform sends its activity to.",
+    no_args_is_help=True,
+    rich_markup_mode="rich",
+)
+
+avm_app = typer.Typer(
+    name="avm",
+    help="Octox Labs' vulnerability management service (AVM), which enriches the vulnerability inventory.",
     no_args_is_help=True,
     rich_markup_mode="rich",
 )
@@ -310,3 +319,133 @@ def send_test_message(ctx: typer.Context, output: OutputOption = None) -> None:
         )
     answer = syslog.test()
     out.object({"sent": True, "detail": answer}, summary=answer or "Sent a test message")
+
+
+# -- AVM ------------------------------------------------------------------------------------------------------------
+
+
+def avm_record(avm: AvmConfiguration) -> dict[str, Any]:
+    return {
+        "enabled": avm.enabled,
+        "has_token": avm.has_token,
+        "http_proxy": avm.http_proxy or None,
+        "https_proxy": avm.https_proxy or None,
+        "proxy_username": avm.proxy_username or None,
+        "has_proxy_password": avm.has_proxy_password,
+        "enrichment_query_id": avm.enrichment_query_id,
+        "last_check_ok": avm.last_check_ok,
+    }
+
+
+@avm_app.command("get", epilog="[bold]Examples[/bold]\n\n  octoxlabs settings avm get\n")
+def get_avm(ctx: typer.Context, output: OutputOption = None) -> None:
+    """Show the AVM configuration. The token and the proxy password are never shown."""
+    Output.choose(output).object(avm_record(get_state(ctx).client.avm.get()))
+
+
+@avm_app.command(
+    "update",
+    epilog="""[bold]Examples[/bold]
+
+  octoxlabs settings avm update --disable
+  printf '%s' "$AVM_TOKEN" | octoxlabs settings avm update --token-stdin
+  octoxlabs settings avm update --https-proxy http://proxy:3128 --proxy-username octox --proxy-password-stdin
+  octoxlabs settings avm update --enrichment-query 5f0c2a1e-vulns     # only the records this query matches
+  octoxlabs settings avm update --enrichment-query none               # every record
+
+The stored proxy password is kept unless --proxy-password-stdin is given, even when a proxy changes: give it again
+when pointing the platform at another proxy. '' clears a proxy setting.
+""",
+)
+def update_avm(
+    ctx: typer.Context,
+    enable: Annotated[
+        bool | None, typer.Option("--enable/--disable", show_default=False, help="Turn enrichment on or off.")
+    ] = None,
+    token_stdin: Annotated[
+        bool,
+        typer.Option(
+            "--token-stdin",
+            help="Read the AVM token from standard input; at a terminal, ask for it without showing it.",
+        ),
+    ] = False,
+    http_proxy: Annotated[str | None, typer.Option(metavar="URL", show_default=False, help="The HTTP proxy.")] = None,
+    https_proxy: Annotated[
+        str | None, typer.Option(metavar="URL", show_default=False, help="The HTTPS proxy.")
+    ] = None,
+    proxy_username: Annotated[
+        str | None, typer.Option(metavar="USER", show_default=False, help="The user to sign in to the proxy as.")
+    ] = None,
+    proxy_password_stdin: Annotated[
+        bool,
+        typer.Option(
+            "--proxy-password-stdin",
+            help="Read the proxy password from standard input; at a terminal, ask for it without showing it.",
+        ),
+    ] = False,
+    enrichment_query: Annotated[
+        str | None,
+        typer.Option(
+            metavar="QUERY_ID",
+            show_default=False,
+            help="A saved vulnerability query: only its records are enriched; none enriches every record.",
+        ),
+    ] = None,
+    output: OutputOption = None,
+) -> None:
+    """Change the AVM configuration. Only the options given change."""
+    out = Output.choose(output)
+    given = (enable, http_proxy, https_proxy, proxy_username, enrichment_query)
+    if all(value is None for value in given) and not token_stdin and not proxy_password_stdin:
+        raise typer.BadParameter(
+            "give at least one of --enable, --disable, --token-stdin, --http-proxy, --https-proxy, --proxy-username, "
+            "--proxy-password-stdin and --enrichment-query"
+        )
+    if token_stdin and proxy_password_stdin and not prompts.can_prompt():
+        raise typer.BadParameter(
+            "standard input holds one secret: give --token-stdin and --proxy-password-stdin in two runs",
+            param_hint="--proxy-password-stdin",
+        )
+    token = prompts.read_secret("AVM token", option="--token-stdin") if token_stdin else None
+    password = prompts.read_secret("Proxy password", option="--proxy-password-stdin") if proxy_password_stdin else None
+    avm = get_state(ctx).client.avm
+    if password is None and (http_proxy or https_proxy):
+        current = avm.get()
+        moved = [
+            proxy
+            for proxy, now in ((http_proxy, current.http_proxy), (https_proxy, current.https_proxy))
+            if proxy and proxy != now
+        ]
+        if current.has_proxy_password and moved:
+            out.warning(
+                f"The stored proxy password stays, and the platform signs in to {moved[0]} with it. If that is "
+                "another proxy, give the password again with --proxy-password-stdin."
+            )
+    query: Any = (
+        UNSET if enrichment_query is None else None if enrichment_query.casefold() == "none" else enrichment_query
+    )
+    updated = avm.update(
+        enabled=enable,
+        token=token,
+        http_proxy=http_proxy,
+        https_proxy=https_proxy,
+        proxy_username=proxy_username,
+        proxy_password=password,
+        enrichment_query_id=query,
+    )
+    out.object(avm_record(updated), summary="Updated the AVM configuration")
+
+
+@avm_app.command(
+    "test",
+    epilog="[bold]Examples[/bold]\n\n  octoxlabs settings avm test\n\n"
+    "Tests the stored configuration; change it first with: octoxlabs settings avm update\n",
+)
+def check_avm(ctx: typer.Context, output: OutputOption = None) -> None:
+    """Reach the AVM service with the stored token and proxies. Exit code 8 when it cannot be reached."""
+    out = Output.choose(output)
+    avm = get_state(ctx).client.avm
+    if not avm.get().has_token:
+        raise CLIError("No AVM token is set", hint="Set one with: octoxlabs settings avm update --token-stdin")
+    message = avm.test() or "Reached the AVM service"
+    out.object({"ok": True, "detail": message}, summary=message)
