@@ -80,6 +80,43 @@ To see which user the token acts as, with its role and groups:
 octoxlabs whoami
 ```
 
+### When it does not work
+
+`octoxlabs doctor` checks each step between your machine and the instance, in order, and says how to fix the first
+one that fails:
+
+```shell
+octoxlabs doctor
+```
+
+```text
+✓  Configuration  https://octox.example.com (from OCTOXLABS_URL), token from OCTOXLABS_TOKEN, TLS verification on
+✓  Network        octox.example.com (192.0.2.10), port 443, connected in 12 ms
+✗  TLS            The certificate of octox.example.com is not trusted: unable to get local issuer certificate
+                  Hint: Point REQUESTS_CA_BUNDLE at the CA bundle that signed it, or, for a server you trust, turn
+                  verification off with OCTOXLABS_VERIFY_SSL=false.
+-  API            skipped: TLS failed
+-  API token      skipped: TLS failed
+-  User           skipped: TLS failed
+-  Server         skipped: TLS failed
+-  Clock          skipped: the API did not answer, so the server's time is not known
+✓  CLI            octoxlabs-cli 1.0.0, SDK 1.0.0, Python 3.13.1, installed with pipx; up to date
+✓  Token cache    /home/ayse/.cache/octoxlabs/tokens, made on first use
+
+✗ TLS failed: fix it, then run octoxlabs doctor again.
+```
+
+It checks the settings; that the host name resolves and the port accepts connections, through the proxy in
+`HTTPS_PROXY` if there is one; the TLS certificate and when it expires; that the address serves the Octox Labs API
+rather than a web page; the API token, exchanged afresh rather than read from the token cache; the user, the server's
+version and Elasticsearch; whether this machine's clock agrees with the server's; whether a new version of the CLI
+is out; and the token cache. The token itself is never shown.
+
+Warnings, such as a certificate that expires within 30 days, leave the exit code at 0; a failed step ends the command
+with that step's exit code: 3 for the settings, 4 for the network or TLS, 5 for the token. With `-o json` each step
+is an object with its `status`, `detail`, `hint` and the `data` it found. For a quick check in scripts,
+`octoxlabs ping` is enough.
+
 ## Configuration
 
 Settings come from command-line options first, then from environment variables.

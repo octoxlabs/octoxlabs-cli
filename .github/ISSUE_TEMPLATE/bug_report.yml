@@ -37,4 +37,4 @@ body:
     id: platform-version
     attributes:
       label: Octox Labs version
-      description: The version of the Octox Labs instance, if you know it.
+      description: The version of the Octox Labs instance, shown on the Server line of `octoxlabs doctor`.

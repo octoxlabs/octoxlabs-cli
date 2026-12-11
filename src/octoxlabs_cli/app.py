@@ -25,6 +25,7 @@ from octoxlabs_cli.commands import (
     dashboards,
     devices,
     discoveries,
+    doctor,
     inventory,
     ping,
     queries,
@@ -87,6 +88,10 @@ EPILOG = f"""[bold]Environment variables[/bold]
 """
 
 
+SETUP = "Setup"
+"""The help panel of the commands that check and maintain the CLI itself."""
+
+
 class RootGroup(TyperGroup):
     """Ends the run with a message and an exit code when a command fails."""
 
@@ -114,9 +119,10 @@ app = typer.Typer(
     pretty_exceptions_enable=False,
     context_settings={"help_option_names": ["-h", "--help"], "max_content_width": 120},
 )
-app.command(epilog=ping.EPILOG)(ping.ping)
-app.command(epilog=whoami.EPILOG)(whoami.whoami)
-app.command(epilog=upgrade.EPILOG)(upgrade.upgrade)
+app.command(epilog=doctor.EPILOG, rich_help_panel=SETUP)(doctor.doctor)
+app.command(epilog=ping.EPILOG, rich_help_panel=SETUP)(ping.ping)
+app.command(epilog=whoami.EPILOG, rich_help_panel=SETUP)(whoami.whoami)
+app.command(epilog=upgrade.EPILOG, rich_help_panel=SETUP)(upgrade.upgrade)
 app.command(epilog=api.EPILOG, rich_help_panel="Developer")(api.api)
 app.add_typer(discoveries.app)
 app.add_typer(adapters.adapters_app)

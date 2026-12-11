@@ -84,13 +84,13 @@ class Failure:
 SESSION_ONLY: Final = "session_only"
 """The ``code`` of a 403 for actions that need a browser session, whatever the user's role."""
 
-_TOKEN_HINT = (
+TOKEN_HINT = (
     f"Check {ENV_TOKEN}. Tokens expire after the lifetime chosen when they were generated; generate a new one "
     "under Account Settings → My API Token."
 )
 
 _STATUS_CODES: tuple[tuple[type[APIError], ExitCode, str | None], ...] = (
-    (AuthenticationError, ExitCode.AUTHENTICATION, _TOKEN_HINT),
+    (AuthenticationError, ExitCode.AUTHENTICATION, TOKEN_HINT),
     (
         PermissionDeniedError,
         ExitCode.PERMISSION_DENIED,

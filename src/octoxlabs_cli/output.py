@@ -16,7 +16,7 @@ from datetime import date, datetime
 from enum import Enum, StrEnum
 from typing import Any, TextIO
 
-from rich.console import Console
+from rich.console import Console, RenderableType
 from rich.table import Table
 from rich.text import Text
 
@@ -69,11 +69,17 @@ class Output:
         """The stream messages are written to."""
         return self._stderr or sys.stderr
 
-    def object(self, data: Mapping[str, Any], *, summary: str | None = None) -> None:
-        """Write one result. As a table, it is the summary sentence when there is one, else a key-value table."""
+    def object(
+        self, data: Mapping[str, Any], *, summary: str | None = None, view: RenderableType | None = None
+    ) -> None:
+        """Write one result. As a table, it is the summary sentence when there is one, else ``view`` when there is
+        one, else a key-value table."""
         if self.format is OutputFormat.TABLE:
             if summary is not None:
                 self._console().print(summary, markup=False, highlight=False)
+                return
+            if view is not None:
+                self._console().print(view)
                 return
             table = Table(show_header=False, box=None, pad_edge=False)
             table.add_column(style="bold")

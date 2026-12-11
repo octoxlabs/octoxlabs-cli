@@ -38,19 +38,23 @@ class State:
     def client(self) -> OctoxLabs:
         """The API client. Commands that do not reach the server never create it."""
         if self._client is None:
-            settings = self.settings
-            client = partial(
-                OctoxLabs,
-                settings.url,
-                settings.token,
-                verify=settings.verify_ssl,
-                user_agent=USER_AGENT,
-                api_prefix=settings.api_prefix,
-                token_cache=FileTokenCache(default_directory(self.environ)) if settings.token_cache else None,
-            )
-            # Without a timeout of its own, the client keeps the SDK's defaults.
-            self._client = client() if settings.timeout is None else client(timeout=settings.timeout)
+            self._client = self.new_client(token_cache=self.settings.token_cache)
         return self._client
+
+    def new_client(self, *, token_cache: bool) -> OctoxLabs:
+        """A client of its own, which the caller closes. Without the token cache, it exchanges the API token."""
+        settings = self.settings
+        client = partial(
+            OctoxLabs,
+            settings.url,
+            settings.token,
+            verify=settings.verify_ssl,
+            user_agent=USER_AGENT,
+            api_prefix=settings.api_prefix,
+            token_cache=FileTokenCache(default_directory(self.environ)) if token_cache else None,
+        )
+        # Without a timeout of its own, the client keeps the SDK's defaults.
+        return client() if settings.timeout is None else client(timeout=settings.timeout)
 
     def configured_url(self) -> str | None:
         """The instance's address, if one is set, without failing when the settings are incomplete."""
