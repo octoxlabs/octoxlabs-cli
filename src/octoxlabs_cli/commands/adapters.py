@@ -11,6 +11,7 @@ import base64
 import json
 import mimetypes
 import sys
+from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -22,7 +23,15 @@ from octoxlabs_cli import prompts
 from octoxlabs_cli.commands._options import IntervalOption, OutputOption, WaitTimeoutOption
 from octoxlabs_cli.commands.settings import lookup
 from octoxlabs_cli.errors import CLIError, ExitCode
-from octoxlabs_cli.listing import AllOption, LimitOption, Listing, PageOption, choose_window, mention_more
+from octoxlabs_cli.listing import (
+    AllOption,
+    LimitOption,
+    Listing,
+    PageOption,
+    choose_window,
+    in_memory,
+    mention_more,
+)
 from octoxlabs_cli.output import Column, Output, OutputFormat
 from octoxlabs_cli.state import get_state
 
@@ -50,6 +59,23 @@ STATUS_NAMES = {
     AdapterStatus.WARNING: "warning",
     AdapterStatus.ERROR: "error",
     AdapterStatus.NONE: "not configured",
+}
+
+
+class State(StrEnum):
+    """An adapter's state, as ``--status`` takes it: how its connections fared in the last discovery."""
+
+    OK = "ok"
+    WARNING = "warning"
+    ERROR = "error"
+    NOT_CONFIGURED = "not-configured"
+
+
+STATES = {
+    State.OK: AdapterStatus.DONE,
+    State.WARNING: AdapterStatus.WARNING,
+    State.ERROR: AdapterStatus.ERROR,
+    State.NOT_CONFIGURED: AdapterStatus.NONE,
 }
 ADAPTER_COLUMNS = (
     Column("id", "ID"),
@@ -82,6 +108,7 @@ def adapter_record(adapter: Adapter) -> dict[str, Any]:
         "groups": adapter.groups,
         "beta": adapter.beta,
         "description": adapter.description,
+        "mappings": adapter.mappings,
     }
 
 
@@ -105,6 +132,12 @@ def option_record(option: AdapterOption) -> dict[str, Any]:
   octoxlabs adapters list --configured
   octoxlabs adapters list --search aws
   octoxlabs adapters list --group EDR --all -o json
+  octoxlabs adapters list --status error
+  octoxlabs adapters list --mapping OS.IsWindowsServer --category device --category vulnerability
+  octoxlabs adapters list --mapping device:Hostname --mapping user:Email --configured
+
+--category and --mapping need every one given, --group any of them. Mappings are the fields an adapter fills,
+as the inventories name them; JSON lists them for each adapter.
 """,
 )
 def list_adapters(
@@ -126,6 +159,16 @@ def list_adapters(
             help="Only adapters that fetch this inventory, such as device; repeat it to need all of them.",
         ),
     ] = None,
+    mapping: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--mapping",
+            metavar="[INVENTORY:]FIELD",
+            show_default=False,
+            help="Only adapters that fill this field, such as OS.Type, in any inventory or in the one given, such as "
+            "device:OS.Type; repeat it to need all of them. Case is ignored.",
+        ),
+    ] = None,
     configured: Annotated[
         bool | None,
         typer.Option(
@@ -134,23 +177,56 @@ def list_adapters(
             help="Only adapters with connections, or only adapters without.",
         ),
     ] = None,
+    status: Annotated[
+        State | None,
+        typer.Option(
+            "--status",
+            show_default=False,
+            help="Only adapters in this state after the last discovery.",
+        ),
+    ] = None,
     limit: LimitOption = None,
     page_number: PageOption = None,
     fetch_all: AllOption = False,
     output: OutputOption = None,
 ) -> None:
-    """List adapters."""
+    """List adapters, by name, inventory, mapping, group and state."""
     out = Output.choose(output)
     window = choose_window(limit, fetch_all, page_number)
+    if status is not None and configured is not None:
+        raise typer.BadParameter(
+            "use either --status or --configured/--not-configured, not both", param_hint="--status"
+        )
+    fields = [_parse_mapping(value) for value in mapping or ()]
     adapters = get_state(ctx).client.adapters
-    listing = Listing(
-        lambda page, size: adapters.list(
-            search=search, groups=group, categories=category, configured=configured, page=page, size=size
-        ),
-        window,
-    )
+    filters: dict[str, Any] = {
+        "search": search,
+        "status": None if status is None else STATES[status],
+        "groups": group,
+        "categories": category,
+        "configured": configured,
+    }
+    if fields:
+        # The server cannot filter on mappings: read every adapter the other filters let through, then pick.
+        found = [adapter for adapter in adapters.iter(**filters) if all(adapter.fills(f, kind) for kind, f in fields)]
+        listing = Listing(in_memory(found), window)
+    else:
+        listing = Listing(lambda page, size: adapters.list(**filters, page=page, size=size), window)
     shown = out.rows((adapter_record(adapter) for adapter in listing), ADAPTER_COLUMNS)
     mention_more(out, listing.total, shown, "adapters", window)
+    if fields and not shown and listing.total == 0:
+        out.message(
+            "No adapter fills every field given. Field names are the inventories' own, such as OS.Type; "
+            "see them with: octoxlabs devices fields"
+        )
+
+
+def _parse_mapping(value: str) -> tuple[str | None, str]:
+    """``device:OS.Type`` as the inventory and the field; ``OS.Type`` as a field of any inventory."""
+    kind, separator, name = value.rpartition(":")
+    if not name.strip() or (separator and not kind.strip()):
+        raise typer.BadParameter(f"{value!r} names no field; give FIELD or INVENTORY:FIELD", param_hint="--mapping")
+    return (kind.strip() or None), name.strip()
 
 
 @adapters_app.command("get", epilog="[bold]Examples[/bold]\n\n  octoxlabs adapters get active-directory\n")

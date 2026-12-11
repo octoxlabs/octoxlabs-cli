@@ -8,7 +8,7 @@ fetched page by page as they are written, so ``--all`` with JSON Lines output st
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from typing import Annotated, Final, Generic, TypeVar
 
 import typer
@@ -72,6 +72,16 @@ def choose_window(limit: int | None, fetch_all: bool, page: int | None = None) -
             f"pages hold at most {PAGE_SIZE} records; use a smaller --limit", param_hint="--limit"
         )
     return Window(size, page or 1)
+
+
+def in_memory(records: Sequence[T]) -> Callable[[int, int], Page[T]]:
+    """Pages of records the CLI filtered itself, for :class:`Listing`, when the server cannot filter on something."""
+
+    def fetch(page: int, size: int) -> Page[T]:
+        start = (page - 1) * size
+        return Page(items=list(records[start : start + size]), count=len(records), page=page, size=size)
+
+    return fetch
 
 
 class Listing(Generic[T]):

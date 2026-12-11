@@ -13,6 +13,9 @@ All notable changes to this project are documented here. The format follows
   web page, the API token, the user, the server's version (and in developer mode its Elasticsearch), the clock, the
   CLI's version and the token cache. It says how to fix the first step that fails, skips the steps that need it, and
   exits with that step's code. `-o json` gives each step's status, detail, hint and data.
+- `adapters list --mapping [INVENTORY:]FIELD` and `--status ok|warning|error|not-configured`, the filters of the web
+  interface's adapters screen: only adapters that fill every field given, or that are in a state. JSON lists each
+  adapter's mappings.
 
 ### Changed
 

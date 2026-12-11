@@ -108,7 +108,85 @@ def test_list_adapters(mocked: responses.RequestsMock) -> None:
         "groups": ["iam"],
         "beta": False,
         "description": "",
+        "mappings": {},
     }
+
+
+def mapped(adapter_id: int, slug: str, status: int = 1, **mappings: list[str]) -> dict[str, Any]:
+    return {"id": adapter_id, "name": slug, "slug": slug, "status": status, "mappings": mappings}
+
+
+EC2 = mapped(1, "aws-ec2", device=["IpAddresses", "OS.Type", "OS.IsWindowsServer"], policy=["PolicyId"])
+AZURE = mapped(2, "azure", device=["IpAddresses", "OS.Type"])
+ENTRA = mapped(3, "azure-entra", status=4, device=["OS.Type"], user=["Email"])
+
+
+def test_list_adapters_that_fill_every_mapping(mocked: responses.RequestsMock) -> None:
+    mocked.get(
+        ADAPTERS_URL,
+        json={"count": 3, "results": [EC2, AZURE, ENTRA]},
+        match=[matchers.query_string_matcher("categories=device&page=1&size=500")],
+    )
+
+    result = run("adapters", "list", "--category", "device", "--mapping", "os.type", "--mapping", "device:IpAddresses")
+
+    assert result.exit_code == 0, result.stderr
+    assert [adapter["slug"] for adapter in json.loads(result.stdout)] == ["aws-ec2", "azure"]
+    assert json.loads(result.stdout)[0]["mappings"]["policy"] == ["PolicyId"]
+    assert result.stderr == ""
+
+
+def test_a_mapping_of_another_inventory_does_not_count(mocked: responses.RequestsMock) -> None:
+    mocked.get(ADAPTERS_URL, json={"count": 3, "results": [EC2, AZURE, ENTRA]})
+
+    result = run("adapters", "list", "--mapping", "user:OS.Type")
+
+    assert result.exit_code == 0, result.stderr
+    assert json.loads(result.stdout) == []
+    assert "No adapter fills every field given" in result.stderr
+    assert "octoxlabs devices fields" in result.stderr
+
+
+def test_adapters_filtered_by_mapping_are_paged_by_the_cli(mocked: responses.RequestsMock) -> None:
+    adapters = [mapped(i, f"adapter-{i}", device=["Hostname"]) for i in range(1, 6)] + [AZURE]
+    mocked.get(ADAPTERS_URL, json={"count": len(adapters), "results": adapters})
+
+    result = run("adapters", "list", "--mapping", "Hostname", "--limit", "2", "--page", "2")
+
+    assert result.exit_code == 0, result.stderr
+    assert [adapter["slug"] for adapter in json.loads(result.stdout)] == ["adapter-3", "adapter-4"]
+    assert result.stderr == "Showing 3-4 of 5 adapters. Use --page 3 to see more.\n"
+
+
+@pytest.mark.parametrize(("state", "status"), [("ok", 1), ("warning", 2), ("error", 3), ("not-configured", 4)])
+def test_list_adapters_in_a_state(mocked: responses.RequestsMock, state: str, status: int) -> None:
+    mocked.get(
+        ADAPTERS_URL,
+        json={"count": 1, "results": [ADAPTER]},
+        match=[matchers.query_string_matcher(f"status={status}&page=1&size=20")],
+    )
+
+    result = run("adapters", "list", "--status", state)
+
+    assert result.exit_code == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (["--status", "error", "--configured"], "use either --status or --configured/--not-configured"),
+        (["--mapping", "device:"], "names no field"),
+        (["--mapping", ":OS.Type"], "names no field"),
+        (["--status", "broken"], "'broken' is not one of"),
+    ],
+)
+def test_list_adapters_usage_errors(args: list[str], message: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("COLUMNS", "200")
+
+    result = run("adapters", "list", *args)
+
+    assert result.exit_code == ExitCode.USAGE
+    assert message in result.stderr
 
 
 def test_get_adapter_and_its_options(mocked: responses.RequestsMock) -> None:

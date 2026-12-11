@@ -205,6 +205,8 @@ An adapter is an integration, such as Active Directory or AWS; a connection is o
 
 ```shell
 octoxlabs adapters list --configured              # adapters that have connections
+octoxlabs adapters list --mapping OS.IsWindowsServer   # adapters that fill a field
+octoxlabs adapters list --status error             # adapters whose connections failed
 octoxlabs adapters get active-directory
 octoxlabs adapters options active-directory      # the settings its connections take
 
