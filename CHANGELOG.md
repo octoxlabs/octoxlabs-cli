@@ -8,11 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- `octoxlabs doctor`: checks each step between this machine and the instance, in order: the settings, DNS and the
-  port (through a proxy, if one is set), the TLS certificate and its expiry, that the address serves the API rather
-  than a web page, the API token, the user, the server's version and Elasticsearch, the clock, the CLI's version and
-  the token cache. It says how to fix the first step that fails, skips the steps that need it, and exits with that
-  step's code. `-o json` gives each step's status, detail, hint and data.
+- `octoxlabs doctor`: checks each step between this machine and the instance, in order: the settings, DNS and the port
+  (through a proxy, if one is set), the TLS certificate and its expiry, that the address serves the API rather than a
+  web page, the API token, the user, the server's version (and in developer mode its Elasticsearch), the clock, the
+  CLI's version and the token cache. It says how to fix the first step that fails, skips the steps that need it, and
+  exits with that step's code. `-o json` gives each step's status, detail, hint and data.
 
 ### Changed
 

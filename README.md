@@ -108,9 +108,9 @@ octoxlabs doctor
 
 It checks the settings; that the host name resolves and the port accepts connections, through the proxy in
 `HTTPS_PROXY` if there is one; the TLS certificate and when it expires; that the address serves the Octox Labs API
-rather than a web page; the API token, exchanged afresh rather than read from the token cache; the user, the server's
-version and Elasticsearch; whether this machine's clock agrees with the server's; whether a new version of the CLI
-is out; and the token cache. The token itself is never shown.
+rather than a web page; the API token, exchanged afresh rather than read from the token cache; the user; the server's
+version, and in developer mode its Elasticsearch; whether this machine's clock agrees with the server's; whether a new
+version of the CLI is out; and the token cache. The token itself is never shown.
 
 Warnings, such as a certificate that expires within 30 days, leave the exit code at 0; a failed step ends the command
 with that step's exit code: 3 for the settings, 4 for the network or TLS, 5 for the token. With `-o json` each step

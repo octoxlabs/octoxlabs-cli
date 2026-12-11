@@ -102,11 +102,18 @@ def answer_ping(mocked: responses.RequestsMock, url: str = PING_URL, **headers: 
     mocked.get(url, status=401, json={"detail": "Authentication credentials were not provided."}, headers=headers)
 
 
-def healthy(mocked: responses.RequestsMock, *, me: dict[str, Any] | None = None, **system: Any) -> None:
-    answer_ping(mocked, Date=http_date())
-    mocked.post(TOKEN_URL, json={"access": make_jwt()}, status=201)
-    mocked.get(ME_URL, json=ME | (me or {}))
-    mocked.get(SYSTEM_URL, json=SYSTEM | system)
+def healthy(
+    mocked: responses.RequestsMock,
+    *,
+    me: dict[str, Any] | None = None,
+    base: str = BASE_URL,
+    system_status: int = 200,
+    **system: Any,
+) -> None:
+    answer_ping(mocked, f"{base}/api/ping", Date=http_date())
+    mocked.post(f"{base}/api/token/token", json={"access": make_jwt()}, status=201)
+    mocked.get(f"{base}/api/me", json=ME | (me or {}))
+    mocked.get(f"{base}/configurations/system", json=SYSTEM | system, status=system_status)
 
 
 def doctor(*args: str) -> tuple[int, dict[str, Any]]:
@@ -620,16 +627,14 @@ def test_a_user_who_cannot_read_the_system_information(mocked: responses.Request
 
 @pytest.mark.usefixtures("configured", "network")
 def test_system_information_that_fails(mocked: responses.RequestsMock) -> None:
-    answer_ping(mocked)
-    mocked.post(TOKEN_URL, json={"access": make_jwt()}, status=201)
-    mocked.get(ME_URL, json=ME)
-    mocked.get(SYSTEM_URL, status=500, json={"detail": "Server error."})
+    healthy(mocked, system_status=500)
 
     code, report = doctor()
 
     assert code == 0
-    assert checks(report)["server"]["status"] == "warning"
-    assert checks(report)["server"]["detail"].startswith("Could not read the system information: ")
+    server = checks(report)["server"]
+    assert server["status"] == "ok"
+    assert server["detail"].startswith("version not shown: could not read the system information (")
 
 
 @pytest.mark.usefixtures("configured", "network")
@@ -639,8 +644,9 @@ def test_a_red_elasticsearch(mocked: responses.RequestsMock) -> None:
     _, report = doctor()
 
     server = checks(report)["server"]
-    assert server["status"] == "warning"
-    assert server["hint"].startswith("Elasticsearch is red")
+    assert server["status"] == "ok"
+    assert server["detail"] == "Octox Labs 6.10.11, Elasticsearch red"
+    assert server["hint"] is None
 
 
 @pytest.mark.usefixtures("configured", "network")
@@ -650,6 +656,67 @@ def test_a_server_that_does_not_report_elasticsearch(mocked: responses.RequestsM
     _, report = doctor()
 
     assert checks(report)["server"]["detail"] == "Octox Labs 6.10.11"
+
+
+DEV_SETUP = {"OCTOXLABS_DEV_URL": "http://127.0.0.1:8001", "OCTOXLABS_DEV_TOKEN": API_TOKEN}
+
+
+@pytest.mark.parametrize(
+    ("elasticsearch", "detail"),
+    [
+        ({"cluster_health": {"status": "red"}}, "Octox Labs 6.10.11, Elasticsearch red"),
+        ({"cluster_health": {}}, "Octox Labs 6.10.11, Elasticsearch not reachable"),
+    ],
+)
+@pytest.mark.usefixtures("network")
+def test_a_development_server_needs_its_elasticsearch(
+    mocked: responses.RequestsMock, monkeypatch: pytest.MonkeyPatch, elasticsearch: dict[str, Any], detail: str
+) -> None:
+    for name, value in DEV_SETUP.items():
+        monkeypatch.setenv(name, value)
+    healthy(mocked, base="http://127.0.0.1:8001", elasticsearch=elasticsearch)
+
+    code, report = doctor("--dev")
+
+    assert code == 0
+    server = checks(report)["server"]
+    assert server["status"] == "warning"
+    assert server["detail"] == detail
+    assert server["hint"].startswith("Start the development server's Elasticsearch")
+
+
+@pytest.mark.usefixtures("network")
+def test_a_development_server_with_a_healthy_elasticsearch(
+    mocked: responses.RequestsMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name, value in DEV_SETUP.items():
+        monkeypatch.setenv(name, value)
+    healthy(mocked, base="http://127.0.0.1:8001", elasticsearch={"cluster_health": {"status": "yellow"}})
+
+    code, report = doctor("--dev")
+
+    assert code == 0
+    assert checks(report)["server"] == {
+        "check": "server",
+        "status": "ok",
+        "detail": "Octox Labs 6.10.11, Elasticsearch yellow",
+        "hint": None,
+        "data": {"version": "6.10.11", "elasticsearch": "yellow"},
+    }
+
+
+@pytest.mark.usefixtures("network")
+def test_a_development_server_without_system_information(
+    mocked: responses.RequestsMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name, value in DEV_SETUP.items():
+        monkeypatch.setenv(name, value)
+    healthy(mocked, base="http://127.0.0.1:8001", system_status=500)
+
+    code, report = doctor("--dev")
+
+    assert code == 0
+    assert checks(report)["server"]["status"] == "warning"
 
 
 # -- The clock --------------------------------------------------------------------------------------------------------

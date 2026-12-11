@@ -448,21 +448,26 @@ class Doctor:
                 detail=f"version not shown: {self._require_user().username} cannot read the system information",
             )
         except OctoxLabsError as error:
+            # Only informative: commands do not need it.
             return Check(
                 name="server",
-                status=Status.WARNING,
-                detail=f"Could not read the system information: {describe(error).message}",
+                status=Status.WARNING if self._require_settings().dev else Status.OK,
+                detail=f"version not shown: could not read the system information ({describe(error).message})",
             )
-        data = {"version": info.version, "elasticsearch": info.elasticsearch_status}
+        elasticsearch = info.elasticsearch_status
+        data = {"version": info.version, "elasticsearch": elasticsearch}
         detail = f"Octox Labs {info.version}"
-        if info.elasticsearch_status:
-            detail += f", Elasticsearch {info.elasticsearch_status}"
-        if info.elasticsearch_status == "red":
+        if elasticsearch:
+            detail += f", Elasticsearch {elasticsearch}"
+        # An instance's Elasticsearch is its operators' concern; a development server's is the developer's, and
+        # without it searches and discoveries fail. The server reports no state when it cannot reach Elasticsearch.
+        if self._require_settings().dev and elasticsearch in (None, "red"):
             return Check(
                 name="server",
                 status=Status.WARNING,
-                detail=detail,
-                hint="Elasticsearch is red: inventory searches may fail. Check the instance's Elasticsearch.",
+                detail=detail if elasticsearch else f"{detail}, Elasticsearch not reachable",
+                hint="Start the development server's Elasticsearch, or check its settings: inventory searches and "
+                "discoveries need it.",
                 data=data,
             )
         return Check(name="server", status=Status.OK, detail=detail, data=data)
