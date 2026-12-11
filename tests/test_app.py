@@ -25,6 +25,16 @@ def test_help_lists_commands_environment_variables_and_exit_codes() -> None:
         assert text in result.stdout
 
 
+def test_help_tells_scripts_and_agents_how_the_cli_behaves(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("COLUMNS", "200")
+
+    result = run("--help")
+
+    assert result.exit_code == 0
+    for text in ("Scripts and agents", "octoxlabs doctor", "-o jsonl", "Hint:", "--yes", "devices search --help"):
+        assert text in result.stdout
+
+
 def test_no_arguments_show_the_help() -> None:
     result = run()
     assert result.exit_code == ExitCode.USAGE

@@ -78,6 +78,17 @@ EPILOG = f"""[bold]Environment variables[/bold]
   {ENV_DEV_URL}          Its address; {DEV_URL} by default. The API is at its root, without /api
   {ENV_DEV_TOKEN}        Its API token; {ENV_TOKEN} when unset
 
+[bold]Scripts and agents[/bold]
+
+  Start with octoxlabs doctor: it checks the settings, the connection and the token, and says what to fix.
+  Results go to standard output: a table at a terminal, JSON otherwise. -o jsonl streams a record per line.
+  Messages go to standard error. A failure says what went wrong, then a Hint: line on what to do, and ends with
+  one of the exit codes below.
+  Lists show one page and say on standard error when there are more; --limit N, --page N and --all read more.
+  Commands that change or delete things ask first at a terminal; elsewhere they need --yes.
+  Inventory searches take a query: its syntax is in octoxlabs devices search --help, the field names in
+  octoxlabs devices fields. Every command's --help has examples.
+
 [bold]Exit codes[/bold]
 
   0  success             5  authentication       10  server error

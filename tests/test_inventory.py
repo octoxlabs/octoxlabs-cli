@@ -352,3 +352,26 @@ def test_a_discovery_without_an_inventory(mocked: responses.RequestsMock, args: 
         "Error: No Discovery matches the given query.\nHint: Only a discovery that is done"
     )
     assert "discovery 159 may not be one" in " ".join(result.stderr.split())
+
+
+@pytest.mark.parametrize(("inventory", "note"), [("devices", False), ("vulnerabilities", True)])
+def test_search_help_explains_the_query_syntax(inventory: str, note: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("COLUMNS", "200")
+
+    result = run(inventory, "search", "--help")
+
+    assert result.exit_code == 0
+    for text in ("Query syntax", "FIELD ~ text", "IN [[a, b]]", "is EMPTY", "RE //regex//", "OR binds loosest"):
+        assert text in result.stdout
+    assert f"octoxlabs {inventory} fields" in result.stdout
+    assert f"octoxlabs queries list --inventory {inventory}" in result.stdout
+    assert ("the examples use device fields" in result.stdout) is note
+
+
+def test_count_help_points_to_the_query_syntax(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("COLUMNS", "200")
+
+    result = run("users", "count", "--help")
+
+    assert result.exit_code == 0
+    assert "The query syntax: octoxlabs users search --help" in result.stdout

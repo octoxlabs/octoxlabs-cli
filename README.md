@@ -319,6 +319,27 @@ The fields of a record depend on the adapters and the field map of the installat
 as the server sends them; tables flatten nested fields into columns such as `OS.Type`. A field given to `--field`
 that no record has is named in a warning on standard error.
 
+### Query syntax
+
+| Query                      | Matches                                                         |
+|----------------------------|-----------------------------------------------------------------|
+| `OS.Type = Windows`        | The exact value; case matters                                   |
+| `Hostname = web-*`         | A wildcard pattern                                              |
+| `OS.Type ~ windows`        | Records whose field contains the text; case does not matter     |
+| `Hostname startswith web`  | The start of the value; `endswith` matches its end              |
+| `Adapters IN [[aws-ec2, azure]]` | Any of the values                                         |
+| `Category is EMPTY`        | Records without the field; `is ANY` matches those with it       |
+| `LastSeen >= now-7d/d`     | A range, with `>`, `>=`, `<` or `<=`; dates take date math      |
+| `Hostname RE //web-[0-9]+//` | A regular expression                                          |
+| `{NetworkInterfaces[InterfaceName ~ eth;; DhcpStatus is ANY]}` | One item of a list that matches every condition |
+| `(A OR B) AND NOT C`       | `AND`, `OR` and `NOT` in any case; `OR` binds loosest, so group with parentheses |
+| `Query is 68d3dcf0-d6fd`   | The conditions of a saved query                                 |
+| `web-01`                   | The text anywhere in a record                                   |
+
+A misspelled field, or a value in the wrong case, finds no records rather than an error: use `~` when unsure of the
+case, check field names with `octoxlabs devices fields`, and learn from saved queries with
+`octoxlabs queries list --inventory devices`. `octoxlabs devices search --help` shows this table too.
+
 ### Columns
 
 A search without `--field` returns your columns: the fields the web interface shows you for the inventory. Each user

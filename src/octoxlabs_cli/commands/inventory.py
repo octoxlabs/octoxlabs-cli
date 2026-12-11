@@ -27,6 +27,7 @@ from octoxlabs_cli.errors import CLIError, ExitCode
 from octoxlabs_cli.inventories import InventorySpec
 from octoxlabs_cli.listing import AllOption, LimitOption, Listing, PageOption, choose_window, mention_more
 from octoxlabs_cli.output import Column, Output, OutputFormat
+from octoxlabs_cli.query_syntax import query_syntax
 from octoxlabs_cli.state import get_state
 
 MAX_PAGED_RESULTS: Final = 10_000
@@ -109,7 +110,8 @@ QueryArgument = Annotated[
     typer.Argument(
         metavar="QUERY",
         show_default=False,
-        help="A query in the Octox Labs query language, quoted as one argument. Empty matches every record.",
+        help="A query in the Octox Labs query language, quoted as one argument; its syntax is below the examples. "
+        "Empty matches every record.",
     ),
 ]
 FieldsOption = Annotated[
@@ -181,8 +183,8 @@ def inventory_app(spec: InventorySpec) -> typer.Typer:
   octoxlabs {spec.name} search --query-id 68d3dcf0-d6fd
   octoxlabs {spec.name} search --all -o jsonl > {spec.name}.jsonl
 
-List the fields with: octoxlabs {spec.name} fields
-""",
+"""
+        + query_syntax(spec.name),
     )
     def search(
         ctx: typer.Context,
@@ -241,6 +243,8 @@ List the fields with: octoxlabs {spec.name} fields
   octoxlabs {spec.name} count
   octoxlabs {spec.name} count '{spec.example_query}'
   octoxlabs {spec.name} count --query-id 68d3dcf0-d6fd
+
+The query syntax: octoxlabs {spec.name} search --help
 """,
     )
     def count_records(

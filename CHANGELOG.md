@@ -13,6 +13,10 @@ All notable changes to this project are documented here. The format follows
   web page, the API token, the user, the server's version (and in developer mode its Elasticsearch), the clock, the
   CLI's version and the token cache. It says how to fix the first step that fails, skips the steps that need it, and
   exits with that step's code. `-o json` gives each step's status, detail, hint and data.
+- The help of every inventory's `search` explains the query language: its operators, with examples, and that a
+  misspelled field or a value in the wrong case finds nothing rather than failing. `count` and `queries` point to it.
+- `octoxlabs --help` has a "Scripts and agents" section: where to start, where results and messages go, how lists
+  page, `--yes`, and where the query syntax and the field names are.
 - `adapters list --mapping [INVENTORY:]FIELD` and `--status ok|warning|error|not-configured`, the filters of the web
   interface's adapters screen: only adapters that fill every field given, or that are in a state. JSON lists each
   adapter's mappings.

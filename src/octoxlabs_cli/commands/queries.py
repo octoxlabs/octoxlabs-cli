@@ -69,7 +69,11 @@ NameOption = Annotated[str | None, typer.Option("--name", "-n", show_default=Fal
 TextOption = Annotated[
     str | None,
     typer.Option(
-        "--text", "-t", metavar="QUERY", show_default=False, help="The query, in the Octox Labs query language."
+        "--text",
+        "-t",
+        metavar="QUERY",
+        show_default=False,
+        help="The query, in the Octox Labs query language: see octoxlabs devices search --help.",
     ),
 ]
 DescriptionOption = Annotated[
