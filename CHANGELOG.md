@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.12.0.dev0] - 2026-12-12
+
 ### Added
 
 - `octoxlabs doctor`: checks each step between this machine and the instance, in order: the settings, DNS and the port
@@ -236,7 +238,8 @@ This development release reserves the package name on PyPI.
 - An on-disk cache of access tokens, so that commands run in a row stay under the server's limit on token exchanges.
 - `--debug` to log HTTP requests to standard error.
 
-[Unreleased]: https://github.com/octoxlabs/octoxlabs-cli/compare/v0.11.0.dev0...HEAD
+[Unreleased]: https://github.com/octoxlabs/octoxlabs-cli/compare/v0.12.0.dev0...HEAD
+[0.12.0.dev0]: https://github.com/octoxlabs/octoxlabs-cli/compare/v0.11.0.dev0...v0.12.0.dev0
 [0.11.0.dev0]: https://github.com/octoxlabs/octoxlabs-cli/compare/v0.10.0.dev0...v0.11.0.dev0
 [0.10.0.dev0]: https://github.com/octoxlabs/octoxlabs-cli/compare/v0.9.0.dev0...v0.10.0.dev0
 [0.9.0.dev0]: https://github.com/octoxlabs/octoxlabs-cli/compare/v0.8.0.dev0...v0.9.0.dev0
