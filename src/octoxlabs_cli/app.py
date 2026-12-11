@@ -26,6 +26,7 @@ from octoxlabs_cli.commands import (
     devices,
     discoveries,
     doctor,
+    help_command,
     inventory,
     ping,
     queries,
@@ -87,7 +88,7 @@ EPILOG = f"""[bold]Environment variables[/bold]
   Lists show one page and say on standard error when there are more; --limit N, --page N and --all read more.
   Commands that change or delete things ask first at a terminal; elsewhere they need --yes.
   Inventory searches take a query: its syntax is in octoxlabs devices search --help, the field names in
-  octoxlabs devices fields. Every command's --help has examples.
+  octoxlabs devices fields. Every command's --help, or octoxlabs help COMMAND, has examples.
 
 [bold]Exit codes[/bold]
 
@@ -134,6 +135,7 @@ app.command(epilog=doctor.EPILOG, rich_help_panel=SETUP)(doctor.doctor)
 app.command(epilog=ping.EPILOG, rich_help_panel=SETUP)(ping.ping)
 app.command(epilog=whoami.EPILOG, rich_help_panel=SETUP)(whoami.whoami)
 app.command(epilog=upgrade.EPILOG, rich_help_panel=SETUP)(upgrade.upgrade)
+app.command("help", epilog=help_command.EPILOG, rich_help_panel=SETUP)(help_command.help_)
 app.command(epilog=api.EPILOG, rich_help_panel="Developer")(api.api)
 app.add_typer(discoveries.app)
 app.add_typer(adapters.adapters_app)

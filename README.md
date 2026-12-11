@@ -13,7 +13,7 @@ The CLI is built on the [Octox Labs Python SDK](https://github.com/octoxlabs/py-
 that do the same thing: `octoxlabs`, and `octox` for short.
 
 It covers discoveries, all 14 inventories with their columns, tags and notes, saved queries, cases, reports,
-dashboards and the platform's settings. Every command describes itself with `--help`.
+dashboards and the platform's settings. Every command describes itself with `--help` or `octoxlabs help COMMAND`.
 
 ## Installation
 
