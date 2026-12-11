@@ -265,6 +265,7 @@ octoxlabs discoveries last                        # the most recent, running or 
 octoxlabs discoveries get 157
 
 octoxlabs discoveries start                       # every enabled connection
+octoxlabs discoveries start --adapter aws-ec2 --adapter wmi   # only these adapters
 octoxlabs discoveries start -c 12 -c 15           # only these connections
 octoxlabs discoveries start --wait                # and wait for it to finish
 octoxlabs discoveries wait 158 --wait-timeout 3600

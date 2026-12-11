@@ -211,6 +211,107 @@ def test_start_every_connection(mocked: responses.RequestsMock) -> None:
     assert "octoxlabs discoveries wait 158" in result.stderr
 
 
+ADAPTERS_URL = f"{BASE_URL}/adapters/adapters"
+CONNECTIONS_URL = f"{BASE_URL}/adapters/connections"
+
+
+def adapter(adapter_id: int, slug: str, name: str) -> dict[str, Any]:
+    return {"id": adapter_id, "slug": slug, "name": name, "status": 1}
+
+
+def connections_of(mocked: responses.RequestsMock, adapter_id: int, *ids: int) -> None:
+    mocked.get(
+        CONNECTIONS_URL,
+        match=[matchers.query_param_matcher({"adapter": str(adapter_id), "enabled": "true"}, strict_match=False)],
+        json={"count": len(ids), "results": [{"id": i, "name": f"c{i}", "adapter": adapter_id} for i in ids]},
+    )
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_start_the_enabled_connections_of_adapters(mocked: responses.RequestsMock) -> None:
+    mocked.get(
+        ADAPTERS_URL,
+        json={
+            "count": 2,
+            "results": [
+                adapter(54, "azure-entra", "Microsoft Azure Entra"),
+                adapter(53, "azure", "Microsoft Azure Virtual Machines"),
+            ],
+        },
+    )
+    mocked.get(f"{ADAPTERS_URL}/153", json=adapter(153, "wmi", "WMI"))
+    connections_of(mocked, 53, 7)
+    connections_of(mocked, 153, 21, 22)
+    mocked.post(
+        DISCOVERIES_URL,
+        match=[matchers.json_params_matcher({"adapterized_connections": [12, 7, 21, 22]})],
+        json=discovery(158, status=4, progress=0, is_adapterized=True),
+        status=201,
+    )
+
+    result = run("discoveries", "start", "-c", "12", "--adapter", "Azure", "-a", "153")
+
+    assert result.exit_code == 0, result.stderr
+    assert json.loads(result.stdout)["full_discovery"] is False
+    assert result.stderr.splitlines()[:2] == [
+        "azure (Microsoft Azure Virtual Machines): connection 7",
+        "wmi (WMI): connection 21, 22",
+    ]
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_a_connection_given_twice_is_fetched_once(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{ADAPTERS_URL}/153", json=adapter(153, "wmi", "WMI"))
+    connections_of(mocked, 153, 21)
+    mocked.post(
+        DISCOVERIES_URL,
+        match=[matchers.json_params_matcher({"adapterized_connections": [21]})],
+        json=discovery(158, status=4, progress=0, is_adapterized=True),
+        status=201,
+    )
+
+    result = run("discoveries", "start", "-c", "21", "--adapter", "153")
+
+    assert result.exit_code == 0, result.stderr
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_an_adapter_without_enabled_connections_starts_nothing(mocked: responses.RequestsMock) -> None:
+    mocked.get(ADAPTERS_URL, json={"count": 1, "results": [adapter(153, "wmi", "WMI")]})
+    connections_of(mocked, 153)
+
+    result = run("discoveries", "start", "--adapter", "wmi")
+
+    assert result.exit_code == ExitCode.NOT_FOUND
+    assert "The adapter wmi (WMI) has no enabled connection" in result.stderr
+    assert "octoxlabs connections list --adapter wmi" in result.stderr
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_an_unknown_adapter_starts_nothing(mocked: responses.RequestsMock) -> None:
+    mocked.get(ADAPTERS_URL, json={"count": 0, "results": []})
+
+    result = run("discoveries", "start", "--adapter", "nope")
+
+    assert result.exit_code == ExitCode.NOT_FOUND
+    assert "No adapter has the slug or name nope" in result.stderr
+    assert "octoxlabs adapters list --search NAME" in result.stderr
+
+
+def test_start_help_explains_full_and_selected_discoveries(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("COLUMNS", "200")
+
+    result = run("discoveries", "start", "--help")
+
+    for text in (
+        "--adapter aws-ec2 --adapter azure --adapter wmi",
+        "a discovery is full",
+        "Full discovery: no",
+        "octoxlabs connections list --adapter aws-ec2",
+    ):
+        assert text in result.stdout
+
+
 @pytest.mark.usefixtures("token_exchange")
 def test_start_selected_connections_and_wait(mocked: responses.RequestsMock, no_sleep: mock.Mock) -> None:
     mocked.post(

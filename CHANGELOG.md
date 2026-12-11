@@ -13,6 +13,9 @@ All notable changes to this project are documented here. The format follows
   web page, the API token, the user, the server's version (and in developer mode its Elasticsearch), the clock, the
   CLI's version and the token cache. It says how to fix the first step that fails, skips the steps that need it, and
   exits with that step's code. `-o json` gives each step's status, detail, hint and data.
+- `discoveries start --adapter ADAPTER`: a discovery of only some adapters, by slug, name or id, such as
+  `--adapter aws-ec2 --adapter azure --adapter wmi`. It fetches their enabled connections, names them on standard
+  error first, and fails when an adapter has none. The help explains full discoveries and those of some connections.
 - `octoxlabs help [COMMAND]...`: the help of the CLI or of a command, the same as `--help` after it, and
   `octoxlabs help query-syntax`: the query language of inventory searches.
 - The help of every inventory's `search` explains the query language: its operators and nested queries, with

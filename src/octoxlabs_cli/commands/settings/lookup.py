@@ -71,8 +71,7 @@ def adapter(client: OctoxLabs, value: str) -> Adapter:
         raise CLIError(
             f"No adapter has the {'id' if adapter_id is not None else 'slug or name'} {value}",
             exit_code=ExitCode.NOT_FOUND,
-            hint="Adapter slugs look like active-directory; a group's adapters are listed by: "
-            "octoxlabs settings groups get GROUP",
+            hint="Adapter slugs look like active-directory; find one with: octoxlabs adapters list --search NAME",
         )
     return found
 

@@ -138,6 +138,8 @@ def option_record(option: AdapterOption) -> dict[str, Any]:
 
 --category and --mapping need every one given, --group any of them. Mappings are the fields an adapter fills,
 as the inventories name them; JSON lists them for each adapter.
+
+Start a discovery of only some adapters with: octoxlabs discoveries start --adapter aws-ec2 --adapter wmi
 """,
 )
 def list_adapters(

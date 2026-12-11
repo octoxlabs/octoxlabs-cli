@@ -13,6 +13,7 @@ from octoxlabs.models import Discovery, DiscoveryStatus
 
 from octoxlabs_cli.commands._options import IntervalOption, OutputOption, WaitTimeoutOption
 from octoxlabs_cli.commands.activities import LogLevel
+from octoxlabs_cli.commands.settings import lookup
 from octoxlabs_cli.errors import CLIError, ExitCode
 from octoxlabs_cli.listing import AllOption, LimitOption, Listing, PageOption, choose_window, mention_more
 from octoxlabs_cli.output import Column, Output, format_duration
@@ -151,9 +152,18 @@ def last_discovery(ctx: typer.Context, output: OutputOption = None) -> None:
     "start",
     epilog="""[bold]Examples[/bold]
 
-  octoxlabs discoveries start
+  octoxlabs discoveries start                    # a full discovery: every enabled connection
   octoxlabs discoveries start --wait
+  octoxlabs discoveries start --adapter aws-ec2 --adapter azure --adapter wmi --wait
   octoxlabs discoveries start -c 12 -c 15 --wait --wait-timeout 3600
+
+Without --adapter and --connection a discovery is full: it fetches every enabled connection and builds the
+inventories anew. With them it fetches only those connections and updates the inventories of the full discovery
+before it; lists show it with Full discovery: no.
+
+--adapter takes an adapter's slug, name or id and fetches its enabled connections; standard error names them
+before the discovery starts. Find adapters and their slugs with: octoxlabs adapters list --configured --search aws
+and an adapter's connections with: octoxlabs connections list --adapter aws-ec2
 """,
 )
 def start_discovery(
@@ -168,6 +178,17 @@ def start_discovery(
             help="Fetch only this connection; repeat it for more. Every enabled connection by default.",
         ),
     ] = None,
+    adapter: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--adapter",
+            "-a",
+            metavar="ADAPTER",
+            show_default=False,
+            help="Fetch only the enabled connections of this adapter, by slug, name or id, such as aws-ec2; repeat it "
+            "for more. With --connection, both.",
+        ),
+    ] = None,
     wait: Annotated[
         bool,
         typer.Option("--wait", help="Wait for the discovery to finish; exit code 11 when it ends with an error."),
@@ -176,10 +197,22 @@ def start_discovery(
     wait_timeout: WaitTimeoutOption = None,
     output: OutputOption = None,
 ) -> None:
-    """Start a discovery. While another one runs, it waits as pending."""
+    """Start a discovery of every connection, or of some adapters or connections. While another runs, it waits."""
     out = Output.choose(output)
     client = get_state(ctx).client
-    discovery = client.discoveries.start(connection_ids=connection)
+    connection_ids = list(connection or [])
+    for value in adapter or ():
+        found = lookup.adapter(client, value)
+        ids = [item.id for item in client.connections.iter(adapter_id=found.id, enabled=True)]
+        if not ids:
+            raise CLIError(
+                f"The adapter {found.slug} ({found.name}) has no enabled connection",
+                exit_code=ExitCode.NOT_FOUND,
+                hint=f"See its connections with: octoxlabs connections list --adapter {found.slug}",
+            )
+        out.message(f"{found.slug} ({found.name}): connection {', '.join(map(str, ids))}")
+        connection_ids += [item for item in ids if item not in connection_ids]
+    discovery = client.discoveries.start(connection_ids=connection_ids or None)
     if wait:
         out.message(f"Started discovery {discovery.id}")
         _wait(out, client, discovery.id, interval=interval, timeout=wait_timeout)
