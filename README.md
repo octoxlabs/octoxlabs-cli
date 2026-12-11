@@ -479,13 +479,18 @@ octoxlabs activities list --verb "logged in unsuccessfully" --all -o jsonl
 octoxlabs activities list --anonymous            # not signed in, or users since deleted
 octoxlabs activities verbs                       # the kinds of activity, for --verb
 octoxlabs activities get 884                     # with the record it was about
+octoxlabs activities list --since 24h            # or --since 2026-12-01 --until 2026-12-07
 
 octoxlabs activities system list --discovery 158 --level warning
 octoxlabs activities system list --source aws-eks --text "timed out"
 octoxlabs activities system clear --level debug  # asks first; --yes in scripts
+octoxlabs activities system clear --until 2026-11-30 --yes
 ```
 
-`--source` takes an adapter's slug, or a part of the platform, such as `discovery`. The whole log of a discovery
+`--since` and `--until` take a date (`2026-12-01`), a time (`2026-12-01T09:00`, `2026-12-01T09:00+03:00`) or an age
+counted back from now (`30m`, `24h`, `7d`, `2w`). A date covers the whole day, in the server's time zone; a time
+without an offset is in your computer's. `--source` takes an adapter's slug, or a part of the platform, such as
+`discovery`. The whole log of a discovery
 downloads as a file with `octoxlabs discoveries logs ID`.
 
 ## Export and import
@@ -505,7 +510,8 @@ Kinds: `dashboards`, `queries`, `workflows`, `profiles`, `policies`, `report-sch
 and `users`. Dashboards and queries bring the saved queries they use. A saved query whose id is on the installation
 already is replaced with the file's version, so `import` asks first; without a terminal it needs `--yes`. The
 records are created in the background: with `--wait`, the command ends with exit code 11 when the import failed or
-left records out, and the `errors` field says why. Files up to 50 MB are taken; those over 4 MB go up in parts.
+left records out, and the `errors` field says why. Users imported with an API token are created inactive, so that
+they cannot sign in until an administrator activates them; the command warns how many. Files up to 50 MB are taken; those over 4 MB go up in parts.
 
 ## Calling the API directly
 
@@ -528,16 +534,27 @@ input. `--paginate` follows the pages of a list and writes every result.
 ## Companies
 
 On an installation that serves several companies, such as a partner's that runs one for each customer, the
-companies and the domains they are served on can be listed:
+companies, the domains they are served on and their admins can be listed, and domains added, renamed, moved and
+removed:
 
 ```shell
 octoxlabs companies list
-octoxlabs companies get acme                  # by id or exact name, with its domains
+octoxlabs companies get acme                  # by id or exact name, with its domains and admins
 octoxlabs companies domains list --company acme
+octoxlabs companies domains add acme.example.com --company acme
+octoxlabs companies domains update acme.local --rename acme.lan
+octoxlabs companies domains update 12 --company globex      # move it
+octoxlabs companies domains delete acme.lan                  # asks first; --yes in scripts
+octoxlabs companies admins list --company acme
 ```
 
 Run these against the main host, the address you sign in to before you switch company: a company's own address does
 not serve them, and the commands say so when `OCTOXLABS_URL` points at one.
+
+Making a domain primary, renaming or moving a primary domain, and adding or removing company admins are left to the
+web interface: switching to a company sends the browser to its primary domain with a sign-in token, so an API token
+may not choose that address. The main host's own domains, and the one the CLI connects to, cannot be renamed, moved
+or removed either.
 
 ## Settings
 

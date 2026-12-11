@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `octoxlabs companies domains add|update|delete`: serve a company on another domain name, rename a domain, move it
+  to another company, and remove it. A primary domain is left to the web interface.
+- `octoxlabs companies admins list`, and the admins in `companies get`.
+- `--since` and `--until` on `activities list` and `activities system list|clear`: a date, a time or an age such as
+  `24h` or `7d`. On a server that cannot filter by date the command stops instead of listing, or clearing, every
+  date.
+- `octoxlabs import` warns how many users it created inactive: users imported with an API token cannot sign in until
+  an administrator activates them.
+
 ## [0.10.0.dev0] - 2026-12-10
 
 ### Added

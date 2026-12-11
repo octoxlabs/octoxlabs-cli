@@ -211,6 +211,73 @@ def test_clearing_every_system_log_says_so(mocked: responses.RequestsMock, monke
     assert result.exit_code != 0
 
 
+PROBE = "since=-&page=1&size=1"
+RANGE_REFUSED = {"since": ["Use an ISO 8601 date or date-time."]}
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_activities_in_a_date_range(mocked: responses.RequestsMock) -> None:
+    mocked.get(ACTIVITIES_URL, status=400, json=RANGE_REFUSED, match=[matchers.query_string_matcher(PROBE)])
+    mocked.get(
+        ACTIVITIES_URL,
+        json={"count": 1, "results": [activity()]},
+        match=[matchers.query_string_matcher("since=2026-12-01&until=2026-12-07&page=1&size=20")],
+    )
+
+    result = run("activities", "list", "--since", "2026-12-01", "--until", "2026-12-07")
+
+    assert result.exit_code == 0, result.stderr
+    assert [item["id"] for item in json.loads(result.stdout)] == [884]
+
+
+def test_a_bad_bound_names_its_option() -> None:
+    result = run("activities", "list", "--until", "last tuesday")
+
+    assert result.exit_code == ExitCode.USAGE
+    assert "--until" in result.stderr
+    assert "an age (30m, 24h, 7d, 2w)" in result.stderr
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_system_logs_since_a_time(mocked: responses.RequestsMock) -> None:
+    mocked.get(SYSTEM_URL, status=400, json=RANGE_REFUSED, match=[matchers.query_string_matcher(PROBE)])
+    mocked.get(
+        SYSTEM_URL,
+        json={"count": 1, "results": [LOG]},
+        match=[matchers.query_string_matcher("since=2026-12-01T09%3A00%3A00%2B03%3A00&page=1&size=20")],
+    )
+
+    result = run("activities", "system", "list", "--since", "2026-12-01T09:00+03:00")
+
+    assert result.exit_code == 0, result.stderr
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_a_server_without_date_filters_is_named(mocked: responses.RequestsMock) -> None:
+    mocked.get(SYSTEM_URL, json={"count": 1, "results": [LOG]}, match=[matchers.query_string_matcher(PROBE)])
+
+    result = run("activities", "system", "list", "--since", "7d")
+
+    assert result.exit_code == ExitCode.ERROR
+    assert "cannot filter /activities/system by date" in result.stderr
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_clear_system_logs_before_a_day(mocked: responses.RequestsMock) -> None:
+    mocked.get(SYSTEM_URL, status=400, json=RANGE_REFUSED, match=[matchers.query_string_matcher(PROBE)])
+    mocked.get(
+        SYSTEM_URL,
+        json={"count": 40, "results": []},
+        match=[matchers.query_string_matcher("until=2026-11-30&page=1&size=1")],
+    )
+    mocked.delete(SYSTEM_URL, status=204, match=[matchers.query_string_matcher("until=2026-11-30")])
+
+    result = run("activities", "system", "clear", "--until", "2026-11-30", "--yes")
+
+    assert result.exit_code == 0, result.stderr
+    assert json.loads(result.stdout) == {"cleared": 40, "filters": {"until": "2026-11-30"}}
+
+
 LOG_FILE = b"[2026-12-10: INFO ID/158] name=discovery module= message=Discovery started.\n"
 
 
@@ -259,3 +326,22 @@ def test_download_logs_keeps_a_file_that_is_there(mocked: responses.RequestsMock
     assert target.read_text() == "mine"
     assert missing.exit_code == ExitCode.ERROR
     assert "Could not save the logs of discovery 158" in missing.stderr
+
+
+def test_parse_moment() -> None:
+    from datetime import date, datetime, timedelta, timezone
+
+    from octoxlabs_cli.commands._options import parse_moment
+
+    assert parse_moment(None) is None
+    assert parse_moment("2026-12-01") == date(2026, 12, 1)
+    aware = parse_moment("2026-12-01T09:00+03:00")
+    assert aware == datetime(2026, 12, 1, 9, tzinfo=timezone(timedelta(hours=3)))
+    naive = parse_moment("2026-12-01T09:00")
+    assert isinstance(naive, datetime)
+    assert naive.tzinfo is not None  # this computer's time zone
+    age = parse_moment(" 2W ")
+    assert isinstance(age, datetime)
+    assert (
+        timedelta(weeks=2) - timedelta(minutes=1) < datetime.now().astimezone() - age < timedelta(weeks=2, minutes=1)
+    )

@@ -278,6 +278,16 @@ def test_import_status(mocked: responses.RequestsMock) -> None:
     assert output(run("import", "--status", "j1", "-o", "json"))["status"] == "completed"
 
 
+def test_import_warns_about_inactive_users(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{STATUS_URL}/j1", json=job(inactive_users=2))
+
+    result = run("import", "--status", "j1", "-o", "json")
+
+    assert result.exit_code == 0, result.stderr
+    assert json.loads(result.stdout)["inactive_users"] == 2
+    assert "2 imported users are inactive" in result.stderr
+
+
 def test_import_status_waits(mocked: responses.RequestsMock) -> None:
     mocked.get(f"{STATUS_URL}/j1", json=job("processing"))
     mocked.get(f"{STATUS_URL}/j1", json=job("processing"))

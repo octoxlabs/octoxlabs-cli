@@ -10,7 +10,7 @@ from octoxlabs import OctoxLabs
 from octoxlabs.models import Activity, ActivityLevel, SystemLog
 
 from octoxlabs_cli import prompts
-from octoxlabs_cli.commands._options import OutputOption
+from octoxlabs_cli.commands._options import OutputOption, SinceOption, UntilOption, moment_range
 from octoxlabs_cli.commands.settings import lookup
 from octoxlabs_cli.errors import CLIError, ExitCode
 from octoxlabs_cli.listing import AllOption, LimitOption, Listing, PageOption, choose_window, mention_more
@@ -123,6 +123,8 @@ def _verb(client: OctoxLabs, value: str) -> int:
   octoxlabs activities list --verb "logged in unsuccessfully" --all -o jsonl
   octoxlabs activities list --anonymous
   octoxlabs activities list --search "removed connection"
+  octoxlabs activities list --since 24h
+  octoxlabs activities list --since 2026-12-01 --until 2026-12-07 --all -o jsonl
 """,
 )
 def list_activities(
@@ -151,6 +153,8 @@ def list_activities(
             "--search", "-s", show_default=False, help="Words that must all appear: a user, an address or the text."
         ),
     ] = None,
+    since: SinceOption = None,
+    until: UntilOption = None,
     limit: LimitOption = None,
     page_number: PageOption = None,
     fetch_all: AllOption = False,
@@ -161,6 +165,7 @@ def list_activities(
     if anonymous and user:
         raise typer.BadParameter("give --user or --anonymous, not both", param_hint="--anonymous")
     window = choose_window(limit, fetch_all, page_number)
+    since_at, until_at = moment_range(since, until)
     client = get_state(ctx).client
     user_ids = [lookup.user(client, value).id for value in dict.fromkeys(user or [])]
     verb_id = _verb(client, verb) if verb is not None else None
@@ -172,6 +177,8 @@ def list_activities(
             level=level_value,
             verb=verb_id,
             search=search,
+            since=since_at,
+            until=until_at,
             page=page,
             size=size,
         ),
@@ -244,6 +251,7 @@ def _level(value: LogLevel | None) -> str | None:
   octoxlabs activities system list
   octoxlabs activities system list --discovery 158 --level warning
   octoxlabs activities system list --source aws-eks --text "timed out" --all -o jsonl
+  octoxlabs activities system list --level error --since 6h
 
 The whole log of a discovery downloads as a file with: octoxlabs discoveries logs ID
 """,
@@ -255,6 +263,8 @@ def list_system_logs(
     module: ModuleOption = None,
     discovery: DiscoveryOption = None,
     text: TextOption = None,
+    since: SinceOption = None,
+    until: UntilOption = None,
     limit: LimitOption = None,
     page_number: PageOption = None,
     fetch_all: AllOption = False,
@@ -263,6 +273,7 @@ def list_system_logs(
     """List the system logs, newest first."""
     out = Output.choose(output)
     window = choose_window(limit, fetch_all, page_number)
+    since_at, until_at = moment_range(since, until)
     activities = get_state(ctx).client.activities
     listing = Listing(
         lambda page, size: activities.system_logs(
@@ -271,6 +282,8 @@ def list_system_logs(
             module=module,
             discovery_id=discovery,
             text=text,
+            since=since_at,
+            until=until_at,
             page=page,
             size=size,
         ),
@@ -286,6 +299,7 @@ def list_system_logs(
 
   octoxlabs activities system clear --level debug
   octoxlabs activities system clear --discovery 120 --yes
+  octoxlabs activities system clear --until 2026-11-30 --yes   # everything before December
   octoxlabs activities system clear --yes            # every system log
 
 The logs are deleted on the server after the command returns.
@@ -298,11 +312,14 @@ def clear_system_logs(
     module: ModuleOption = None,
     discovery: DiscoveryOption = None,
     text: TextOption = None,
+    since: SinceOption = None,
+    until: UntilOption = None,
     yes: Annotated[bool, typer.Option("--yes", "-y", help="Delete without asking first.")] = False,
     output: OutputOption = None,
 ) -> None:
     """Delete the system logs the filters match; with no filter, every system log."""
     out = Output.choose(output)
+    since_at, until_at = moment_range(since, until)
     activities = get_state(ctx).client.activities
     level_name = _level(level)
     given = {
@@ -313,11 +330,20 @@ def clear_system_logs(
             "module": module,
             "discovery": discovery,
             "text": text,
+            "since": since_at.isoformat() if since_at is not None else None,
+            "until": until_at.isoformat() if until_at is not None else None,
         }.items()
         if value is not None
     }
     count = activities.system_logs(
-        level=level_name, source=source, module=module, discovery_id=discovery, text=text, size=1
+        level=level_name,
+        source=source,
+        module=module,
+        discovery_id=discovery,
+        text=text,
+        since=since_at,
+        until=until_at,
+        size=1,
     ).count
     described = ", ".join(f"{key} {value}" for key, value in given.items())
     prompts.confirm(
@@ -325,5 +351,13 @@ def clear_system_logs(
         yes=yes,
         action="Clearing system logs",
     )
-    activities.clear_system_logs(level=level_name, source=source, module=module, discovery_id=discovery, text=text)
+    activities.clear_system_logs(
+        level=level_name,
+        source=source,
+        module=module,
+        discovery_id=discovery,
+        text=text,
+        since=since_at,
+        until=until_at,
+    )
     out.object({"cleared": count, "filters": given}, summary=f"Clearing {count} system logs")

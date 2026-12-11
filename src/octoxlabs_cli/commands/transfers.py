@@ -117,6 +117,7 @@ def export(
 
 
 def job_record(job: ImportJob) -> dict[str, Any]:
+    inactive = {} if job.inactive_users is None else {"inactive_users": job.inactive_users}
     return {
         "job_id": job.id,
         "status": job.status,
@@ -129,6 +130,7 @@ def job_record(job: ImportJob) -> dict[str, Any]:
         "errors": job.errors,
         "started_at": job.started_at,
         "completed_at": job.completed_at,
+        **inactive,
     }
 
 
@@ -250,6 +252,11 @@ def _follow(
     if not job.is_finished:
         out.message(f"Follow it with: octoxlabs import --status {job.id} --wait")
         return
+    if job.inactive_users:
+        out.warning(
+            f"{job.inactive_users} imported {'user is' if job.inactive_users == 1 else 'users are'} inactive: users "
+            "imported with an API token cannot sign in until an administrator activates them in the web interface."
+        )
     if job.status == "failed" or job.failed:
         raise CLIError(
             f"Import {job.id} {'failed' if job.status == 'failed' else f'did not create {job.failed} records'}"

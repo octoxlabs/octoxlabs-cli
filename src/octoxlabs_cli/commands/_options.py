@@ -1,5 +1,7 @@
 """Options shared by commands."""
 
+import re
+from datetime import date, datetime, timedelta
 from typing import Annotated
 
 import typer
@@ -44,3 +46,60 @@ WaitTimeoutOption = Annotated[
         "No limit by default.",
     ),
 ]
+
+
+_AGE = re.compile(r"(\d+)([mhdw])")
+_AGE_UNITS = {"m": "minutes", "h": "hours", "d": "days", "w": "weeks"}
+MOMENT_FORMS = "a date (2026-12-01), a time (2026-12-01T09:00, 2026-12-01T09:00+03:00) or an age (30m, 24h, 7d, 2w)"
+
+
+def parse_moment(value: str | None) -> date | datetime | None:
+    """A bound of a date range as the CLI takes it.
+
+    An age counts back from now. A date stays a date, so the server covers the whole day in its own time zone. A
+    time without an offset is in this computer's time zone, as a person typing it means.
+    """
+    if value is None:
+        return None
+    text = value.strip()
+    if age := _AGE.fullmatch(text.lower()):
+        return datetime.now().astimezone() - timedelta(**{_AGE_UNITS[age.group(2)]: int(age.group(1))})
+    try:
+        if len(text) == len("2026-12-01"):
+            return date.fromisoformat(text)
+        moment = datetime.fromisoformat(text)
+    except ValueError:
+        raise typer.BadParameter(f"use {MOMENT_FORMS}, not {value!r}") from None
+    return moment if moment.tzinfo is not None else moment.astimezone()
+
+
+SinceOption = Annotated[
+    str | None,
+    typer.Option(
+        "--since",
+        metavar="WHEN",
+        show_default=False,
+        help=f"Only from this moment on: {MOMENT_FORMS}.",
+    ),
+]
+UntilOption = Annotated[
+    str | None,
+    typer.Option(
+        "--until",
+        metavar="WHEN",
+        show_default=False,
+        help="Only up to this moment, in the same forms as --since; a date includes the whole day.",
+    ),
+]
+
+
+def moment_range(since: str | None, until: str | None) -> tuple[date | datetime | None, date | datetime | None]:
+    """Parse --since and --until, naming the option a bad value came from."""
+    bounds = []
+    for name, value in (("--since", since), ("--until", until)):
+        try:
+            bounds.append(parse_moment(value))
+        except typer.BadParameter as error:
+            error.param_hint = name
+            raise
+    return bounds[0], bounds[1]
