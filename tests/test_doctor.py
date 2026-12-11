@@ -777,14 +777,16 @@ def test_a_clock_that_is_off(mocked: responses.RequestsMock, offset: timedelta, 
     ("date", "status"),
     [
         ("not a date", "skipped"),
-        # without a time zone: read as UTC, as HTTP dates are
-        (format_datetime(datetime.now(UTC).replace(tzinfo=None)), "ok"),
+        # without a time zone: read as UTC, as HTTP dates are. The date is made when the test runs, not when the tests
+        # are collected, which can be minutes earlier.
+        (None, "ok"),
     ],
 )
 @pytest.mark.usefixtures("configured", "network")
 def test_server_dates_without_a_time_zone_or_unreadable(
-    mocked: responses.RequestsMock, date: str, status: str
+    mocked: responses.RequestsMock, date: str | None, status: str
 ) -> None:
+    date = date or format_datetime(datetime.now(UTC).replace(tzinfo=None))
     mocked.get(PING_URL, status=404, json={}, headers={"Date": date})
 
     _, report = doctor()
