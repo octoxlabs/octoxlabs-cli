@@ -10,12 +10,13 @@ fields into dotted columns such as ``OS.Type``.
 # annotations that refer to its arguments.
 
 import itertools
+import logging
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from typing import Annotated, Any, Final
 
 import typer
-from octoxlabs import NotFoundError, OctoxLabs
+from octoxlabs import NotFoundError, OctoxLabs, OctoxLabsError
 from octoxlabs.models import Inventory
 from octoxlabs.resources.inventory import InventoryResource
 
@@ -29,6 +30,8 @@ from octoxlabs_cli.listing import AllOption, LimitOption, Listing, PageOption, c
 from octoxlabs_cli.output import Column, Output, OutputFormat
 from octoxlabs_cli.query_syntax import SEE_SYNTAX, no_match, query_syntax
 from octoxlabs_cli.state import get_state
+
+logger = logging.getLogger(__name__)
 
 MAX_PAGED_RESULTS: Final = 10_000
 """Searches page through this many records at most: --page stops there, and a larger --limit reads with a scroll.
@@ -235,7 +238,7 @@ def inventory_app(spec: InventorySpec) -> typer.Typer:
             elif count is not None and shown == count:
                 mention_more(out, inventory.count(query, discovery_id=discovery), shown, spec.name, window)
         if shown == 0 and window.page == 1 and query.strip():
-            out.message(no_match(spec.name))
+            out.message(_no_match(inventory, spec, query))
         for missing in seen.missing():
             out.warning(f"No record has the field {missing}. List the fields with: octoxlabs {spec.name} fields")
 
@@ -264,7 +267,7 @@ The query syntax: {SEE_SYNTAX}
             total = resource(ctx).count(query, discovery_id=discovery)
         out.object({"count": total}, summary=f"{total} {spec.name}")
         if total == 0 and query.strip():
-            out.message(no_match(spec.name))
+            out.message(_no_match(resource(ctx), spec, query))
 
     @app.command(
         "get",
@@ -312,6 +315,16 @@ Fields with an exact match can be compared whole, as in {spec.example_query}.
         app.add_typer(record_owner_app(spec))
     app.add_typer(record_columns_app(spec))
     return app
+
+
+def _no_match(inventory: InventoryResource, spec: InventorySpec, query: str) -> str:
+    """Why a query found nothing; the inventory's fields are read for it, and left out when they cannot be."""
+    try:
+        known: set[str] | None = set(inventory.fields())
+    except OctoxLabsError as error:
+        logger.debug("Could not read the fields of %s", spec.name, exc_info=error)
+        known = None
+    return no_match(spec.name, query, known)
 
 
 def _write(out: Output, records: Iterable[dict[str, Any]], fields: list[str]) -> int:

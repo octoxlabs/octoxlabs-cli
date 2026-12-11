@@ -13,6 +13,12 @@ All notable changes to this project are documented here. The format follows
   web page, the API token, the user, the server's version (and in developer mode its Elasticsearch), the clock, the
   CLI's version and the token cache. It says how to fix the first step that fails, skips the steps that need it, and
   exits with that step's code. `-o json` gives each step's status, detail, hint and data.
+- A query that finds nothing now says why when it can: it names the fields the inventory does not have, with the field
+  that differs only in case (`hostname` → `Hostname`), or says that every field exists and the values matched
+  nothing. Fields under `Specifics` are never reported missing: they hold each adapter's own data. The check reads
+  the inventory's fields once, only when nothing was found.
+- `octoxlabs help query-syntax` explains which adapters fill a field (`adapters list --mapping FIELD`), that a
+  connection setting can turn a field on, and how to query `Specifics.ADAPTER.FIELD`.
 - `discoveries connections [ID]`: how each connection fared in a discovery, the most recent by default: a row per
   connection and inventory, with its status, duration, time in the queue and the error it logged. `--failing` keeps
   the connections that failed and those that succeeded with an error logged, as when one of their hosts does not

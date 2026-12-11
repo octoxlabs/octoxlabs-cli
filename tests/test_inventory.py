@@ -424,6 +424,56 @@ def test_no_hint_without_a_query_or_past_the_first_page(mocked: responses.Reques
     assert "No devices match" not in result.stderr
 
 
+DEVICE_FIELDS = {
+    "field_map": {
+        "Hostname": {"value_type": "text", "has_keyword": True},
+        "OS.Type": {"value_type": "text", "has_keyword": True},
+        "Category": {"value_type": "text", "has_keyword": True},
+    }
+}
+
+
+@pytest.mark.usefixtures("token_exchange")
+@pytest.mark.parametrize(
+    ("query", "hint"),
+    [
+        (
+            "hostname = web-01 AND Foo = 1",
+            "No devices match: the inventory has no fields hostname (did you mean Hostname?), Foo. A field holds "
+            "values only when an adapter fills it. See the fields with: octoxlabs devices fields, and which adapters "
+            "fill one with: octoxlabs adapters list --mapping FIELD\n",
+        ),
+        (
+            "Bogus = 1",
+            "No devices match: the inventory has no field Bogus. A field holds values only when an adapter fills it. "
+            "See the fields with: octoxlabs devices fields, and which adapters fill one with: octoxlabs adapters list "
+            "--mapping FIELD\n",
+        ),
+        (
+            "OS.Type = windows AND Category is EMPTY",
+            "No devices match: the fields exist, but no record holds these values. = compares the whole value and its "
+            "case; ~ finds a part of it in any case. See: octoxlabs help query-syntax\n",
+        ),
+        (
+            "Specifics.aws-ec2.NoSuchKey = x",
+            "No devices match the query. Specifics fields hold each adapter's own data, under the names the adapter "
+            "gives them: see them in a record with: octoxlabs devices search QUERY -f Specifics --limit 1\n",
+        ),
+        ("web-zzz-01", NO_MATCH),
+    ],
+)
+def test_a_query_that_finds_nothing_names_missing_fields(
+    mocked: responses.RequestsMock, query: str, hint: str
+) -> None:
+    mocked.post(DEVICES_URL, json={"count": 0, "results": []})
+    mocked.get(FIELD_MAP_URL, json=DEVICE_FIELDS)
+
+    result = run("devices", "count", query)
+
+    assert result.exit_code == 0, result.stderr
+    assert result.stderr == hint
+
+
 @pytest.mark.usefixtures("token_exchange")
 def test_a_query_that_finds_nothing_with_all_says_where_to_look(mocked: responses.RequestsMock) -> None:
     mocked.post(DEVICES_URL, json={"count": 0, "results": [], "scroll_id": None})
