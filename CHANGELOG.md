@@ -16,6 +16,9 @@ All notable changes to this project are documented here. The format follows
 - `discoveries start --adapter ADAPTER`: a discovery of only some adapters, by slug, name or id, such as
   `--adapter aws-ec2 --adapter azure --adapter wmi`. It fetches their enabled connections, names them on standard
   error first, and fails when an adapter has none. The help explains full discoveries and those of some connections.
+- Options that take ids or adapters also take several separated by commas, as `--field` does:
+  `discoveries start -c 12,15 --adapter aws-ec2,wmi`, `queries create --tag 3,5`, `reports create --query-id` and
+  `--dashboard`, and `export --id`.
 - `octoxlabs help [COMMAND]...`: the help of the CLI or of a command, the same as `--help` after it, and
   `octoxlabs help query-syntax`: the query language of inventory searches.
 - The help of every inventory's `search` explains the query language: its operators and nested queries, with

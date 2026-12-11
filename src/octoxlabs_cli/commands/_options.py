@@ -23,6 +23,24 @@ OutputOption = Annotated[
 ]
 
 
+def split_commas(values: list[str] | None) -> list[str] | None:
+    """The values of a repeatable option, each of which may hold several separated by commas, as in -c 12,15."""
+    if values is None:
+        return None
+    return [item.strip() for value in values for item in value.split(",") if item.strip()]
+
+
+def split_ids(values: list[str] | None, option: str) -> list[int] | None:
+    """The ids given to a repeatable option, as in -c 12 -c 15 or -c 12,15."""
+    items = split_commas(values)
+    if items is None:
+        return None
+    wrong = next((item for item in items if not item.isdigit()), None)
+    if wrong is not None:
+        raise typer.BadParameter(f"ids are whole numbers, not {wrong!r}", param_hint=option)
+    return [int(item) for item in items]
+
+
 def _check_seconds(value: float | None) -> float | None:
     if value is not None and parse_seconds(str(value)) is None:
         raise typer.BadParameter(f"must be a number of seconds greater than 0, not {value:g}")

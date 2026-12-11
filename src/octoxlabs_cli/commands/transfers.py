@@ -13,7 +13,7 @@ from octoxlabs import OctoxLabs, WaitTimeoutError
 from octoxlabs.models import ImportJob
 from octoxlabs.resources.transfers import MAX_IMPORT_SIZE, check_export, query_ids_in
 
-from octoxlabs_cli.commands._options import IntervalOption, OutputOption, WaitTimeoutOption
+from octoxlabs_cli.commands._options import IntervalOption, OutputOption, WaitTimeoutOption, split_commas
 from octoxlabs_cli.errors import CLIError, ExitCode
 from octoxlabs_cli.output import Output
 from octoxlabs_cli.prompts import confirm
@@ -67,7 +67,9 @@ def export(
     kind: Annotated[ExportType, typer.Argument(metavar="KIND", case_sensitive=False, help="What to export.")],
     record_id: Annotated[
         list[str] | None,
-        typer.Option("--id", metavar="ID", show_default=False, help="Only this record. Repeat it."),
+        typer.Option(
+            "--id", metavar="ID", show_default=False, help="Only this record. Repeat it, or separate ids with commas."
+        ),
     ] = None,
     with_asset_ids: Annotated[
         bool, typer.Option("--with-asset-ids", help="Keep the records tags were attached to by hand.")
@@ -90,7 +92,7 @@ def export(
     """Export records of a kind as a JSON file, to import elsewhere."""
     out = Output.choose(output)
     exports = get_state(ctx).client.export_import
-    ids: list[int | str] = [int(value) if value.isdigit() else value for value in record_id or ()]
+    ids: list[int | str] = [int(value) if value.isdigit() else value for value in split_commas(record_id) or ()]
     options: dict[str, Any] = {"ids": ids or None, "include_asset_ids": with_asset_ids, "include_tags": tags}
     if str(file) == "-":
         sys.stdout.flush()

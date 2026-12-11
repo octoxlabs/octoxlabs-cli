@@ -9,7 +9,7 @@ from octoxlabs.models import Query
 
 from octoxlabs_cli import inventories
 from octoxlabs_cli.commands import owners
-from octoxlabs_cli.commands._options import OutputOption
+from octoxlabs_cli.commands._options import OutputOption, split_ids
 from octoxlabs_cli.listing import AllOption, LimitOption, Listing, PageOption, choose_window, mention_more
 from octoxlabs_cli.output import Column, Output
 from octoxlabs_cli.prompts import confirm
@@ -80,12 +80,13 @@ DescriptionOption = Annotated[
     str | None, typer.Option("--description", "-d", show_default=False, help="What the query is for.")
 ]
 TagsOption = Annotated[
-    list[int] | None,
+    list[str] | None,
     typer.Option(
         "--tag",
         metavar="ID",
         show_default=False,
-        help="The id of a tag to give the records that match. Repeat it for more; the tags replace the query's own.",
+        help="The id of a tag to give the records that match. Repeat it, or separate ids with commas, for more; the "
+        "tags replace the query's own.",
     ),
 ]
 
@@ -166,7 +167,12 @@ def create_query(
         raise typer.BadParameter("a saved query needs a query", param_hint="--text")
     kind = inventories.parse(inventory) or inventories.NAMES["devices"]
     query = get_state(ctx).client.queries.create(
-        name=name, text=text, inventory=kind, description=description, is_public=not private, tag_ids=tag
+        name=name,
+        text=text,
+        inventory=kind,
+        description=description,
+        is_public=not private,
+        tag_ids=split_ids(tag, "--tag"),
     )
     out.object(record(query), summary=f"Saved the query {query.name} as {query.id}")
 
@@ -197,7 +203,7 @@ def update_query(
     if name is None and text is None and description is None and public is None and tag is None:
         raise typer.BadParameter("give at least one of --name, --text, --description, --public, --private or --tag")
     query = get_state(ctx).client.queries.update(
-        query_id, name=name, text=text, description=description, is_public=public, tag_ids=tag
+        query_id, name=name, text=text, description=description, is_public=public, tag_ids=split_ids(tag, "--tag")
     )
     out.object(record(query), summary=f"Updated the query {query.name}")
 

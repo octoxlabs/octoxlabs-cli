@@ -102,9 +102,7 @@ def test_export_to_the_current_directory(
         match=[matchers.json_params_matcher(sent, strict_match=True)],
     )
 
-    result = run(
-        "export", "report-schedules", "--id", "3", "--id", "a-b", "--with-asset-ids", "--no-tags", "-o", "json"
-    )
+    result = run("export", "report-schedules", "--id", "3,a-b", "--with-asset-ids", "--no-tags", "-o", "json")
 
     assert output(result) == {"kind": "report-schedules", "count": 2, "file": "report_schedules-2026.json"}
     assert (tmp_path / "report_schedules-2026.json").exists()

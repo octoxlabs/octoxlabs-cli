@@ -249,7 +249,7 @@ def test_start_the_enabled_connections_of_adapters(mocked: responses.RequestsMoc
         status=201,
     )
 
-    result = run("discoveries", "start", "-c", "12", "--adapter", "Azure", "-a", "153")
+    result = run("discoveries", "start", "-c", "12", "--adapter", "Azure,153")
 
     assert result.exit_code == 0, result.stderr
     assert json.loads(result.stdout)["full_discovery"] is False
@@ -418,3 +418,26 @@ def test_the_table_shows_full_discovery_and_duration(
     assert len(lines) == 2
     assert lines[0].rstrip(" │").endswith("yes")
     assert lines[1].rstrip(" │").endswith("no")
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_start_connections_separated_by_commas(mocked: responses.RequestsMock) -> None:
+    mocked.post(
+        DISCOVERIES_URL,
+        match=[matchers.json_params_matcher({"adapterized_connections": [12, 15, 16]})],
+        json=discovery(158, status=4, progress=0, is_adapterized=True),
+        status=201,
+    )
+
+    result = run("discoveries", "start", "-c", "12,15", "-c", " 16 ")
+
+    assert result.exit_code == 0, result.stderr
+
+
+def test_a_connection_id_that_is_not_a_number_is_a_usage_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("COLUMNS", "200")
+
+    result = run("discoveries", "start", "-c", "12,dc01")
+
+    assert result.exit_code == ExitCode.USAGE
+    assert "ids are whole numbers, not 'dc01'" in result.stderr

@@ -11,7 +11,7 @@ import typer
 from octoxlabs import OctoxLabs, WaitTimeoutError
 from octoxlabs.models import Discovery, DiscoveryStatus
 
-from octoxlabs_cli.commands._options import IntervalOption, OutputOption, WaitTimeoutOption
+from octoxlabs_cli.commands._options import IntervalOption, OutputOption, WaitTimeoutOption, split_commas, split_ids
 from octoxlabs_cli.commands.activities import LogLevel
 from octoxlabs_cli.commands.settings import lookup
 from octoxlabs_cli.errors import CLIError, ExitCode
@@ -155,7 +155,8 @@ def last_discovery(ctx: typer.Context, output: OutputOption = None) -> None:
   octoxlabs discoveries start                    # a full discovery: every enabled connection
   octoxlabs discoveries start --wait
   octoxlabs discoveries start --adapter aws-ec2 --adapter azure --adapter wmi --wait
-  octoxlabs discoveries start -c 12 -c 15 --wait --wait-timeout 3600
+  octoxlabs discoveries start --adapter aws-ec2,azure,wmi
+  octoxlabs discoveries start -c 12,15 --wait --wait-timeout 3600
 
 Without --adapter and --connection a discovery is full: it fetches every enabled connection and builds the
 inventories anew. With them it fetches only those connections and updates the inventories of the full discovery
@@ -169,13 +170,14 @@ and an adapter's connections with: octoxlabs connections list --adapter aws-ec2
 def start_discovery(
     ctx: typer.Context,
     connection: Annotated[
-        list[int] | None,
+        list[str] | None,
         typer.Option(
             "--connection",
             "-c",
             metavar="ID",
             show_default=False,
-            help="Fetch only this connection; repeat it for more. Every enabled connection by default.",
+            help="Fetch only this connection; repeat it, or separate ids with commas, for more. Every enabled "
+            "connection by default.",
         ),
     ] = None,
     adapter: Annotated[
@@ -185,8 +187,8 @@ def start_discovery(
             "-a",
             metavar="ADAPTER",
             show_default=False,
-            help="Fetch only the enabled connections of this adapter, by slug, name or id, such as aws-ec2; repeat it "
-            "for more. With --connection, both.",
+            help="Fetch only the enabled connections of this adapter, by slug, name or id, such as aws-ec2; repeat "
+            "it, or separate adapters with commas, for more. With --connection, both.",
         ),
     ] = None,
     wait: Annotated[
@@ -200,8 +202,8 @@ def start_discovery(
     """Start a discovery of every connection, or of some adapters or connections. While another runs, it waits."""
     out = Output.choose(output)
     client = get_state(ctx).client
-    connection_ids = list(connection or [])
-    for value in adapter or ():
+    connection_ids = split_ids(connection, "--connection") or []
+    for value in split_commas(adapter) or ():
         found = lookup.adapter(client, value)
         ids = [item.id for item in client.connections.iter(adapter_id=found.id, enabled=True)]
         if not ids:

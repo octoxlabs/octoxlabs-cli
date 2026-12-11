@@ -151,9 +151,9 @@ def test_create(mocked: responses.RequestsMock) -> None:
         "discovery": 42,
         "template": "group_by",
         "report_format": "excel",
-        "queries": ["q-1"],
+        "queries": ["q-1", "q-2"],
         "temporary_query": "",
-        "dashboards": [3],
+        "dashboards": [3, 4],
         "inventory": "users",
         "report_fields": ["Name", "Email"],
         "options": {"group_by_field": "OS.Type"},
@@ -168,7 +168,7 @@ def test_create(mocked: responses.RequestsMock) -> None:
 
     result = run(
         "reports", "create", "-t", "By OS", "--format", "XLSX", "--template", "group_by", "--group-by", "OS.Type",
-        "-q", "q-1", "--query", "", "--dashboard", "3", "-i", "users", "-f", "Name, Email", "--discovery", "42",
+        "-q", "q-1,q-2", "--query", "", "--dashboard", "3,4", "-i", "users", "-f", "Name, Email", "--discovery", "42",
         "--description", "d", "--logo",
     )  # fmt: skip
 

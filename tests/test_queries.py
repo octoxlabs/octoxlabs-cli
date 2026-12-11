@@ -134,7 +134,7 @@ def test_create(mocked: responses.RequestsMock) -> None:
                     "type": 2,
                     "description": "Every admin",
                     "is_public": False,
-                    "tag": [3, 5],
+                    "tag": [3, 5, 6],
                 }
             )
         ],
@@ -157,7 +157,7 @@ def test_create(mocked: responses.RequestsMock) -> None:
         "--tag",
         "3",
         "--tag",
-        "5",
+        "5, 6",
         "-o",
         "table",
     )

@@ -12,7 +12,7 @@ from octoxlabs import OctoxLabs, WaitTimeoutError
 from octoxlabs.models import Report, ReportSchedule, ReportStatus
 
 from octoxlabs_cli import inventories
-from octoxlabs_cli.commands._options import IntervalOption, OutputOption, WaitTimeoutOption
+from octoxlabs_cli.commands._options import IntervalOption, OutputOption, WaitTimeoutOption, split_commas, split_ids
 from octoxlabs_cli.commands.settings.schedules import parse_at, parse_days
 from octoxlabs_cli.errors import CLIError, ExitCode
 from octoxlabs_cli.listing import AllOption, LimitOption, Listing, PageOption, choose_window, mention_more
@@ -157,12 +157,20 @@ FormatOption = Annotated[
 TemplateOption = Annotated[Template, typer.Option(case_sensitive=False, help="What the report holds; see below.")]
 QueryIdOption = Annotated[
     list[str] | None,
-    typer.Option("--query-id", "-q", metavar="ID", show_default=False, help="A saved query. Repeat it."),
+    typer.Option(
+        "--query-id",
+        "-q",
+        metavar="ID",
+        show_default=False,
+        help="A saved query. Repeat it, or separate ids with commas.",
+    ),
 ]
 QueryOption = Annotated[str | None, typer.Option(show_default=False, help="A query; '' matches every record.")]
 DashboardOption = Annotated[
-    list[int] | None,
-    typer.Option(metavar="ID", show_default=False, help="A dashboard to put in a PDF. Repeat it."),
+    list[str] | None,
+    typer.Option(
+        metavar="ID", show_default=False, help="A dashboard to put in a PDF. Repeat it, or separate ids with commas."
+    ),
 ]
 InventoryOption = Annotated[
     str | None,
@@ -210,7 +218,7 @@ def _content(
     template: Template,
     query_id: list[str] | None,
     query: str | None,
-    dashboard: list[int] | None,
+    dashboard: list[str] | None,
     inventory: str | None,
     field: list[str] | None,
     group_by: str | None,
@@ -230,9 +238,9 @@ def _content(
     return {
         "report_format": report_format.api_value,
         "template": template.value,
-        "query_ids": query_id,
+        "query_ids": split_commas(query_id),
         "query": query,
-        "dashboard_ids": dashboard,
+        "dashboard_ids": split_ids(dashboard, "--dashboard"),
         "inventory": inventories.parse(inventory) or inventories.NAMES["devices"],
         "fields": fields or None,
         "description": description,
