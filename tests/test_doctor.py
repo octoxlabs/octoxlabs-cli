@@ -25,6 +25,7 @@ ME_URL = f"{BASE_URL}/api/me"
 SYSTEM_URL = f"{BASE_URL}/configurations/system"
 DEV_URL = "http://localhost:8000"
 NOT_AFTER = "Jun  1 00:00:00 2099 GMT"
+USER = "automation (Build Bot, automation@example.com)"
 
 ME = {
     "id": 7,
@@ -150,13 +151,15 @@ def test_everything_works(mocked: responses.RequestsMock) -> None:
     assert found["tls"]["detail"].startswith("trusted, TLSv1.3, issued by Example CA, expires 2099-06-01")
     assert found["api"]["detail"].startswith(f"{BASE_URL} answers in ")
     assert found["token"]["detail"].startswith("accepted, exchanged for an access token in ")
-    assert found["user"]["detail"] == "automation (normal), groups: Readers"
+    assert found["user"]["detail"] == f"{USER}, role normal, groups: Readers"
     assert found["server"]["detail"] == "Octox Labs 6.10.11, Elasticsearch green"
     assert found["clock"]["detail"] == "in step with the server's"
     assert found["cli"]["detail"].endswith("; update check off")
     assert found["token_cache"]["detail"].endswith("made on first use")
     assert found["user"]["data"] == {
         "username": "automation",
+        "name": "Build Bot",
+        "email": "automation@example.com",
         "role": "normal",
         "groups": ["Readers"],
         "company": "public",
@@ -599,7 +602,7 @@ def test_an_auditor_who_administers_companies(mocked: responses.RequestsMock) ->
     _, report = doctor()
 
     assert checks(report)["user"]["detail"] == (
-        "automation (auditor), groups: none, company admin, can read, not change"
+        f"{USER}, role auditor, groups: none, company admin, can read, not change"
     )
 
 
@@ -609,7 +612,32 @@ def test_a_user_without_a_role(mocked: responses.RequestsMock) -> None:
 
     _, report = doctor()
 
-    assert checks(report)["user"]["detail"] == "automation (no role), groups: Readers"
+    assert checks(report)["user"]["detail"] == f"{USER}, no role, groups: Readers"
+
+
+@pytest.mark.parametrize(
+    ("changes", "detail", "name"),
+    [
+        ({"first_name": "", "last_name": "", "email": ""}, "automation, role normal, groups: Readers", None),
+        (
+            {"first_name": "", "last_name": ""},
+            "automation (automation@example.com), role normal, groups: Readers",
+            None,
+        ),
+        ({"last_name": "", "email": ""}, "automation (Build), role normal, groups: Readers", "Build"),
+    ],
+)
+@pytest.mark.usefixtures("configured", "network")
+def test_a_user_without_a_name_or_an_email(
+    mocked: responses.RequestsMock, changes: dict[str, str], detail: str, name: str | None
+) -> None:
+    healthy(mocked, me=changes)
+
+    _, report = doctor()
+
+    user = checks(report)["user"]
+    assert user["detail"] == detail
+    assert user["data"]["name"] == name
 
 
 @pytest.mark.usefixtures("configured", "network")

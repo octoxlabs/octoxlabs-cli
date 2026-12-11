@@ -420,8 +420,12 @@ class Doctor:
     def _user_step(self) -> Check:
         user = self._require_user()
         groups = ", ".join(group.name for group in user.groups) or "none"
-        role = user.role or "no role"
-        parts = [f"{user.username} ({role})", f"groups: {groups}"]
+        who = ", ".join(part for part in (user.full_name, user.email) if part)
+        parts = [
+            f"{user.username} ({who})" if who else user.username,
+            f"role {user.role}" if user.role else "no role",
+            f"groups: {groups}",
+        ]
         if user.is_company_admin:
             parts.append("company admin")
         if user.role == "auditor":
@@ -432,6 +436,8 @@ class Doctor:
             detail=", ".join(parts),
             data={
                 "username": user.username,
+                "name": user.full_name or None,
+                "email": user.email or None,
                 "role": user.role,
                 "groups": [group.name for group in user.groups],
                 "company": user.company_schema,
