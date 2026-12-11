@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -14,7 +15,7 @@ from octoxlabs_cli.commands._options import IntervalOption, OutputOption, WaitTi
 from octoxlabs_cli.commands.activities import LogLevel
 from octoxlabs_cli.errors import CLIError, ExitCode
 from octoxlabs_cli.listing import AllOption, LimitOption, Listing, PageOption, choose_window, mention_more
-from octoxlabs_cli.output import Column, Output
+from octoxlabs_cli.output import Column, Output, format_duration
 from octoxlabs_cli.state import get_state
 
 app = typer.Typer(
@@ -31,12 +32,21 @@ COLUMNS = (
     Column("progress", "Progress"),
     Column("started_at", "Started"),
     Column("ended_at", "Ended"),
-    Column("is_adapterized", "Selected connections"),
+    Column("duration", "Duration"),
+    Column("full_discovery", "Full discovery"),
 )
 
 
 def record(discovery: Discovery) -> dict[str, Any]:
-    """A discovery as the commands show it."""
+    """A discovery as the commands show it.
+
+    The duration of a running discovery is the time so far. A full discovery fetched every connection; the
+    others fetched only selected connections.
+    """
+    duration = None
+    if discovery.started_at is not None:
+        ended_at = discovery.ended_at or datetime.now(discovery.started_at.tzinfo)
+        duration = ended_at - discovery.started_at
     return {
         "id": discovery.id,
         "status": discovery.status.name.lower(),
@@ -45,7 +55,9 @@ def record(discovery: Discovery) -> dict[str, Any]:
         "created_at": discovery.created_at,
         "started_at": discovery.started_at,
         "ended_at": discovery.ended_at,
-        "is_adapterized": discovery.is_adapterized,
+        "duration": None if duration is None else format_duration(duration, seconds=True),
+        "duration_seconds": None if duration is None else max(int(duration.total_seconds()), 0),
+        "full_discovery": not discovery.is_adapterized,
     }
 
 

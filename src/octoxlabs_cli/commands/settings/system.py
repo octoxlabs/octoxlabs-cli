@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import sys
-from datetime import timedelta
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -12,7 +11,7 @@ from octoxlabs.models import License, SystemInfo
 
 from octoxlabs_cli import prompts
 from octoxlabs_cli.commands._options import OutputOption
-from octoxlabs_cli.output import Output, OutputFormat
+from octoxlabs_cli.output import Output, OutputFormat, format_duration
 from octoxlabs_cli.state import get_state
 
 system_app = typer.Typer(
@@ -58,14 +57,6 @@ def license_record(license_: License) -> dict[str, Any]:
         "company_count": license_.company_count,
         "modules": license_.modules,
     }
-
-
-def format_duration(duration: timedelta) -> str:
-    """A duration as ``3d 4h 5m``."""
-    minutes = int(duration.total_seconds()) // 60
-    days, minutes = divmod(minutes, 24 * 60)
-    hours, minutes = divmod(minutes, 60)
-    return " ".join(f"{value}{unit}" for value, unit in ((days, "d"), (hours, "h"), (minutes, "m")) if value) or "0m"
 
 
 @system_app.command(

@@ -9,8 +9,9 @@ import pytest
 import responses
 
 from octoxlabs_cli import prompts
-from octoxlabs_cli.commands.settings import schedules, system
+from octoxlabs_cli.commands.settings import schedules
 from octoxlabs_cli.errors import ExitCode
+from octoxlabs_cli.output import format_duration
 from tests.conftest import BASE_URL, run
 
 pytestmark = pytest.mark.usefixtures("configured")
@@ -67,7 +68,22 @@ def test_system_as_a_table_leaves_the_details_out(mocked: responses.RequestsMock
     ("minutes", "text"), [(0, "0m"), (59, "59m"), (61, "1h 1m"), (24 * 60, "1d"), (24 * 60 + 5, "1d 5m")]
 )
 def test_format_duration(minutes: int, text: str) -> None:
-    assert system.format_duration(timedelta(minutes=minutes, seconds=30)) == text
+    assert format_duration(timedelta(minutes=minutes, seconds=30)) == text
+
+
+@pytest.mark.parametrize(
+    ("duration", "text"),
+    [
+        (timedelta(0), "0s"),
+        (timedelta(seconds=-5), "0s"),
+        (timedelta(seconds=42), "42s"),
+        (timedelta(minutes=9, seconds=28), "9m 28s"),
+        (timedelta(hours=1, seconds=5), "1h 5s"),
+        (timedelta(days=1, hours=2, minutes=3, seconds=4), "1d 2h 3m 4s"),
+    ],
+)
+def test_format_duration_with_seconds(duration: timedelta, text: str) -> None:
+    assert format_duration(duration, seconds=True) == text
 
 
 LICENSE = {

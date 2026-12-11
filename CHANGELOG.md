@@ -17,6 +17,9 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - The help lists `doctor`, `ping`, `whoami` and `upgrade` under a Setup heading of their own.
+- Discoveries show whether they were a full discovery, as the web interface does, instead of whether they fetched
+  selected connections, and how long they took (for a running one, so far). In JSON, `is_adapterized` becomes
+  `full_discovery`, and `duration` and `duration_seconds` are new.
 
 ## [0.11.0.dev0] - 2026-12-11
 

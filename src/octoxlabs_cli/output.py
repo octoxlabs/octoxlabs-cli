@@ -12,7 +12,7 @@ import json
 import sys
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from enum import Enum, StrEnum
 from typing import Any, TextIO
 
@@ -154,6 +154,16 @@ class Progress:
     def update(self, text: str) -> None:
         if self._show is not None:
             self._show(text)
+
+
+def format_duration(duration: timedelta, *, seconds: bool = False) -> str:
+    """A duration as ``3d 4h 5m``; with ``seconds``, as ``9m 28s`` or ``1h 12m 5s``."""
+    total = max(int(duration.total_seconds()), 0)
+    minutes, rest = divmod(total, 60)
+    days, minutes = divmod(minutes, 24 * 60)
+    hours, minutes = divmod(minutes, 60)
+    parts = [(days, "d"), (hours, "h"), (minutes, "m")] + ([(rest, "s")] if seconds else [])
+    return " ".join(f"{value}{unit}" for value, unit in parts if value) or ("0s" if seconds else "0m")
 
 
 def format_cell(value: Any) -> str:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest import mock
 
@@ -63,7 +64,9 @@ def test_list_shows_the_first_records_and_says_there_are_more(mocked: responses.
         "created_at": "2026-12-07T16:21:24+03:00",
         "started_at": "2026-12-07T16:21:24+03:00",
         "ended_at": "2026-12-07T16:30:52+03:00",
-        "is_adapterized": False,
+        "duration": "9m 28s",
+        "duration_seconds": 568,
+        "full_discovery": True,
     }
     assert (
         result.stderr == f"Showing {DEFAULT_LIMIT} of 141 discoveries. Use --page 2, --limit N or --all to see more.\n"
@@ -223,7 +226,7 @@ def test_start_selected_connections_and_wait(mocked: responses.RequestsMock, no_
 
     assert result.exit_code == 0, result.stderr
     data = json.loads(result.stdout)
-    assert (data["id"], data["status"], data["is_adapterized"]) == (158, "done", True)
+    assert (data["id"], data["status"], data["full_discovery"]) == (158, "done", False)
     assert result.stderr == "Started discovery 158\n"
     no_sleep.assert_called_once_with(5)
 
@@ -270,3 +273,47 @@ def test_wait_rejects_seconds_that_are_not_positive(option: str, value: str) -> 
     result = run("discoveries", "wait", "7", option, value)
     assert result.exit_code == ExitCode.USAGE
     assert "seconds greater than" in result.stderr
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_a_running_discovery_has_lasted_until_now(mocked: responses.RequestsMock) -> None:
+    started = datetime.now(UTC) - timedelta(hours=1, minutes=2, seconds=3)
+    mocked.get(f"{DISCOVERIES_URL}/7", json=discovery(7, status=1, progress=40, start_time=started.isoformat()))
+
+    result = run("discoveries", "get", "7")
+
+    assert result.exit_code == 0, result.stderr
+    data = json.loads(result.stdout)
+    assert data["ended_at"] is None
+    assert data["duration"].startswith("1h 2m ")
+    assert 3723 <= data["duration_seconds"] < 3783
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_a_pending_discovery_has_no_duration(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{DISCOVERIES_URL}/8", json=discovery(8, status=4, progress=0, start_time=None))
+
+    result = run("discoveries", "get", "8")
+
+    assert result.exit_code == 0, result.stderr
+    data = json.loads(result.stdout)
+    assert (data["duration"], data["duration_seconds"]) == (None, None)
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_the_table_shows_full_discovery_and_duration(
+    mocked: responses.RequestsMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("COLUMNS", "200")
+    mocked.get(DISCOVERIES_URL, json={"count": 2, "results": [discovery(2), discovery(1, is_adapterized=True)]})
+
+    result = run("discoveries", "list", "-o", "table")
+
+    assert result.exit_code == 0, result.stderr
+    assert "Full discovery" in result.stdout
+    assert "Duration" in result.stdout
+    assert "Selected connections" not in result.stdout
+    lines = [line for line in result.stdout.splitlines() if "9m 28s" in line]
+    assert len(lines) == 2
+    assert lines[0].rstrip(" │").endswith("yes")
+    assert lines[1].rstrip(" │").endswith("no")
