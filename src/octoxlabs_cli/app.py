@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import platform
 import sys
 from typing import Annotated, Any
@@ -10,6 +11,7 @@ from typing import Annotated, Any
 import octoxlabs
 import typer
 from octoxlabs import OctoxLabsError
+from typer import rich_utils
 from typer.core import TyperGroup
 
 from octoxlabs_cli import inventories
@@ -87,8 +89,9 @@ EPILOG = f"""[bold]Environment variables[/bold]
   one of the exit codes below.
   Lists show one page and say on standard error when there are more; --limit N, --page N and --all read more.
   Commands that change or delete things ask first at a terminal; elsewhere they need --yes.
-  Inventory searches take a query: its syntax is in octoxlabs devices search --help, the field names in
-  octoxlabs devices fields. Every command's --help, or octoxlabs help COMMAND, has examples.
+  Inventory searches take a query: octoxlabs help query-syntax explains the query language, and
+  octoxlabs devices fields lists the field names. A query that finds nothing says so on standard error.
+  Every command's --help, or octoxlabs help COMMAND, has examples.
 
 [bold]Exit codes[/bold]
 
@@ -268,6 +271,17 @@ def _configure_logging(*, debug: bool) -> None:
         logger.propagate = False
 
 
+PIPED_HELP_WIDTH = 120
+"""The width of help that goes to a pipe or a file, where rich would use 80 columns and break the help's tables."""
+
+
+def widen_piped_help() -> None:
+    """Write help 120 columns wide when it goes to a program, such as an agent, unless a width is set."""
+    if rich_utils.MAX_WIDTH is None and "COLUMNS" not in os.environ and not sys.stdout.isatty():
+        rich_utils.MAX_WIDTH = PIPED_HELP_WIDTH
+
+
 def main() -> None:
     """Run the CLI."""
+    widen_piped_help()
     app()

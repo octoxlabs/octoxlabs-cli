@@ -9,10 +9,11 @@ from unittest import mock
 import octoxlabs
 import pytest
 import responses
+from typer import rich_utils
 from typer.core import TyperGroup
 
 from octoxlabs_cli import __version__
-from octoxlabs_cli.app import RootGroup, _configure_logging, _StderrHandler
+from octoxlabs_cli.app import RootGroup, _configure_logging, _StderrHandler, widen_piped_help
 from octoxlabs_cli.errors import ExitCode
 from octoxlabs_cli.updates import UpdateCheckError, UpdateNotice
 from tests.conftest import PING_URL, run
@@ -31,7 +32,14 @@ def test_help_tells_scripts_and_agents_how_the_cli_behaves(monkeypatch: pytest.M
     result = run("--help")
 
     assert result.exit_code == 0
-    for text in ("Scripts and agents", "octoxlabs doctor", "-o jsonl", "Hint:", "--yes", "devices search --help"):
+    for text in (
+        "Scripts and agents",
+        "octoxlabs doctor",
+        "-o jsonl",
+        "Hint:",
+        "--yes",
+        "octoxlabs help query-syntax",
+    ):
         assert text in result.stdout
 
 
@@ -178,3 +186,32 @@ def test_a_closed_pipe_is_left_to_typer(monkeypatch: pytest.MonkeyPatch) -> None
 
     with pytest.raises(BrokenPipeError):
         RootGroup(name="octoxlabs").invoke(mock.Mock())
+
+
+@pytest.mark.parametrize(
+    ("tty", "columns", "width"),
+    [(False, None, 120), (True, None, None), (False, "90", None)],
+)
+def test_help_written_to_a_program_is_wide(
+    monkeypatch: pytest.MonkeyPatch, tty: bool, columns: str | None, width: int | None
+) -> None:
+    monkeypatch.setattr(rich_utils, "MAX_WIDTH", None)
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: tty)
+    if columns is None:
+        monkeypatch.delenv("COLUMNS", raising=False)
+    else:
+        monkeypatch.setenv("COLUMNS", columns)
+
+    widen_piped_help()
+
+    assert width == rich_utils.MAX_WIDTH
+
+
+def test_a_width_already_set_is_kept(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(rich_utils, "MAX_WIDTH", 100)
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: False)
+    monkeypatch.delenv("COLUMNS", raising=False)
+
+    widen_piped_help()
+
+    assert rich_utils.MAX_WIDTH == 100

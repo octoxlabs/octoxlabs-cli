@@ -361,7 +361,16 @@ def test_search_help_explains_the_query_syntax(inventory: str, note: bool, monke
     result = run(inventory, "search", "--help")
 
     assert result.exit_code == 0
-    for text in ("Query syntax", "FIELD ~ text", "IN [[a, b]]", "is EMPTY", "RE //regex//", "OR binds loosest"):
+    for text in (
+        "Query syntax",
+        "FIELD ~ text",
+        "IN [[a, b]]",
+        "is EMPTY",
+        "RE //regex//",
+        "OR binds loosest",
+        "Nested queries",
+        "{WindowsFeatures[Name ~ ASP.NET;; Version < 4.8.4813.0]}",
+    ):
         assert text in result.stdout
     assert f"octoxlabs {inventory} fields" in result.stdout
     assert f"octoxlabs queries list --inventory {inventory}" in result.stdout
@@ -374,4 +383,52 @@ def test_count_help_points_to_the_query_syntax(monkeypatch: pytest.MonkeyPatch) 
     result = run("users", "count", "--help")
 
     assert result.exit_code == 0
-    assert "The query syntax: octoxlabs users search --help" in result.stdout
+    assert "The query syntax: octoxlabs help query-syntax" in result.stdout
+
+
+def test_an_inventory_points_to_the_query_syntax(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("COLUMNS", "200")
+
+    result = run("vulnerabilities", "--help")
+
+    assert "The query language: octoxlabs help query-syntax" in result.stdout
+    assert "The field names: octoxlabs vulnerabilities fields" in result.stdout
+
+
+NO_MATCH = (
+    "No devices match the query. A misspelled field, or a value in the wrong case, matches nothing rather than "
+    "failing: see octoxlabs help query-syntax, and the field names with: octoxlabs devices fields\n"
+)
+
+
+@pytest.mark.usefixtures("token_exchange")
+@pytest.mark.parametrize("command", ["search", "count"])
+def test_a_query_that_finds_nothing_says_where_to_look(mocked: responses.RequestsMock, command: str) -> None:
+    mocked.post(DEVICES_URL, json={"count": 0, "results": []})
+
+    result = run("devices", command, "OS.Type = windows")
+
+    assert result.exit_code == 0, result.stderr
+    assert json.loads(result.stdout) in ([], {"count": 0})
+    assert result.stderr == NO_MATCH
+
+
+@pytest.mark.usefixtures("token_exchange")
+@pytest.mark.parametrize("args", [["search"], ["count"], ["search", "OS.Type = Windows", "--page", "3"]])
+def test_no_hint_without_a_query_or_past_the_first_page(mocked: responses.RequestsMock, args: list[str]) -> None:
+    mocked.post(DEVICES_URL, json={"count": 0, "results": []})
+
+    result = run("devices", *args)
+
+    assert result.exit_code == 0, result.stderr
+    assert "No devices match" not in result.stderr
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_a_query_that_finds_nothing_with_all_says_where_to_look(mocked: responses.RequestsMock) -> None:
+    mocked.post(DEVICES_URL, json={"count": 0, "results": [], "scroll_id": None})
+
+    result = run("devices", "search", "Hostname ~ nothing", "--all")
+
+    assert result.exit_code == 0, result.stderr
+    assert result.stderr == NO_MATCH

@@ -42,4 +42,19 @@ def test_help_of_a_command_that_does_not_exist(command: list[str], message: str,
 def test_help_is_listed_with_the_setup_commands() -> None:
     result = run("--help")
 
-    assert "Show the help of the CLI, or of a command." in result.stdout
+    assert "Show the help of the CLI, of a command, or of a topic." in result.stdout
+
+
+def test_help_explains_the_query_syntax() -> None:
+    result = run("help", "query-syntax")
+
+    assert result.exit_code == 0, result.stderr
+    for text in ("Query syntax", "FIELD ~ text", "IN [[a, b]]", "Nested queries", "octoxlabs devices fields"):
+        assert text in result.stdout
+    assert "the examples use device fields" not in result.stdout
+
+
+def test_help_lists_its_topics() -> None:
+    result = run("help", "--help")
+
+    assert "query-syntax" in result.stdout

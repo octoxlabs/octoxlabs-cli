@@ -73,7 +73,7 @@ TextOption = Annotated[
         "-t",
         metavar="QUERY",
         show_default=False,
-        help="The query, in the Octox Labs query language: see octoxlabs devices search --help.",
+        help="The query, in the Octox Labs query language: see octoxlabs help query-syntax.",
     ),
 ]
 DescriptionOption = Annotated[

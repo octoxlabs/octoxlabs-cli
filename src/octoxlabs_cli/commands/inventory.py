@@ -27,7 +27,7 @@ from octoxlabs_cli.errors import CLIError, ExitCode
 from octoxlabs_cli.inventories import InventorySpec
 from octoxlabs_cli.listing import AllOption, LimitOption, Listing, PageOption, choose_window, mention_more
 from octoxlabs_cli.output import Column, Output, OutputFormat
-from octoxlabs_cli.query_syntax import query_syntax
+from octoxlabs_cli.query_syntax import SEE_SYNTAX, no_match, query_syntax
 from octoxlabs_cli.state import get_state
 
 MAX_PAGED_RESULTS: Final = 10_000
@@ -110,8 +110,8 @@ QueryArgument = Annotated[
     typer.Argument(
         metavar="QUERY",
         show_default=False,
-        help="A query in the Octox Labs query language, quoted as one argument; its syntax is below the examples. "
-        "Empty matches every record.",
+        help=f"A query in the Octox Labs query language, quoted as one argument: {SEE_SYNTAX} explains it. Empty "
+        "matches every record.",
     ),
 ]
 FieldsOption = Annotated[
@@ -164,6 +164,7 @@ def inventory_app(spec: InventorySpec) -> typer.Typer:
         name=spec.name,
         help=f"Search the {spec.title or spec.name} inventory. Searches read the most recent completed discovery."
         + "".join(f" Also: octoxlabs {alias}." for alias in spec.aliases),
+        epilog=f"The query language: {SEE_SYNTAX}\n\nThe field names: octoxlabs {spec.name} fields",
         no_args_is_help=True,
         rich_markup_mode="rich",
     )
@@ -233,6 +234,8 @@ def inventory_app(spec: InventorySpec) -> typer.Typer:
                 mention_more(out, listing.total, shown, spec.name, window)
             elif count is not None and shown == count:
                 mention_more(out, inventory.count(query, discovery_id=discovery), shown, spec.name, window)
+        if shown == 0 and window.page == 1 and query.strip():
+            out.message(no_match(spec.name))
         for missing in seen.missing():
             out.warning(f"No record has the field {missing}. List the fields with: octoxlabs {spec.name} fields")
 
@@ -244,7 +247,7 @@ def inventory_app(spec: InventorySpec) -> typer.Typer:
   octoxlabs {spec.name} count '{spec.example_query}'
   octoxlabs {spec.name} count --query-id 68d3dcf0-d6fd
 
-The query syntax: octoxlabs {spec.name} search --help
+The query syntax: {SEE_SYNTAX}
 """,
     )
     def count_records(
@@ -260,6 +263,8 @@ The query syntax: octoxlabs {spec.name} search --help
         with _reading(discovery):
             total = resource(ctx).count(query, discovery_id=discovery)
         out.object({"count": total}, summary=f"{total} {spec.name}")
+        if total == 0 and query.strip():
+            out.message(no_match(spec.name))
 
     @app.command(
         "get",
