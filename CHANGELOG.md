@@ -13,6 +13,11 @@ All notable changes to this project are documented here. The format follows
   web page, the API token, the user, the server's version (and in developer mode its Elasticsearch), the clock, the
   CLI's version and the token cache. It says how to fix the first step that fails, skips the steps that need it, and
   exits with that step's code. `-o json` gives each step's status, detail, hint and data.
+- `discoveries connections [ID]`: how each connection fared in a discovery, the most recent by default: a row per
+  connection and inventory, with its status, duration, time in the queue and the error it logged. `--failing` keeps
+  the connections that failed and those that succeeded with an error logged, as when one of their hosts does not
+  answer. A discovery that ends done after `--wait` warns about such connections; one that ends with an error points
+  to them.
 - `discoveries start --adapter ADAPTER`: a discovery of only some adapters, by slug, name or id, such as
   `--adapter aws-ec2 --adapter azure --adapter wmi`. It fetches their enabled connections, names them on standard
   error first, and fails when an adapter has none. The help explains full discoveries and those of some connections.

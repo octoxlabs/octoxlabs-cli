@@ -269,6 +269,7 @@ octoxlabs discoveries start --adapter aws-ec2 --adapter wmi   # only these adapt
 octoxlabs discoveries start -c 12 -c 15           # only these connections
 octoxlabs discoveries start --wait                # and wait for it to finish
 octoxlabs discoveries wait 158 --wait-timeout 3600
+octoxlabs discoveries connections 158 --failing   # the connections that left errors
 
 octoxlabs discoveries logs 158                    # its logs, saved here under the server's name
 octoxlabs discoveries logs 158 -O - --level error | less

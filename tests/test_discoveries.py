@@ -322,6 +322,7 @@ def test_start_selected_connections_and_wait(mocked: responses.RequestsMock, no_
     )
     mocked.get(f"{DISCOVERIES_URL}/158", json=discovery(158, status=1, progress=50, is_adapterized=True))
     mocked.get(f"{DISCOVERIES_URL}/158", json=discovery(158, status=2, is_adapterized=True))
+    mocked.get(RUNS_URL, json={"count": 1, "results": [run_row(12)]})
 
     result = run("discoveries", "start", "-c", "12", "--connection", "15", "--wait", "--interval", "5")
 
@@ -341,6 +342,7 @@ def test_wait_for_a_discovery_that_fails(mocked: responses.RequestsMock) -> None
     assert result.exit_code == ExitCode.JOB_FAILED
     assert json.loads(result.stdout)["status"] == "error"
     assert "Discovery 7 ended with the status error" in result.stderr
+    assert "octoxlabs discoveries connections 7 --failing" in result.stderr
 
 
 @pytest.mark.usefixtures("token_exchange")
@@ -441,3 +443,129 @@ def test_a_connection_id_that_is_not_a_number_is_a_usage_error(monkeypatch: pyte
 
     assert result.exit_code == ExitCode.USAGE
     assert "ids are whole numbers, not 'dc01'" in result.stderr
+
+
+RUNS_URL = f"{BASE_URL}/discoveries/connections"
+
+
+def run_row(connection_id: int, inventory: str = "device", status: int = 2, last_log: str | None = None,
+            adapter: str = "aws-ec2", name: str = "ec2") -> dict[str, Any]:  # fmt: skip
+    return {
+        "id": connection_id * 10, "discovery_id": 164, "connection_id": connection_id, "connection_name": name,
+        "adapter_slug": adapter, "inventory": inventory, "status": status, "last_log": last_log,
+        "start_time": "2026-12-12T02:08:50+03:00", "end_time": "2026-12-12T02:09:40+03:00",
+        "duration": "00:00:49.753000", "queue_duration": "00:00:07.695907",
+    }  # fmt: skip
+
+
+WMI_ERROR = "WMI inventory collect failed for 10.0.0.5: No route to host\nTraceback follows"
+ROWS = [
+    run_row(33, "device", last_log=WMI_ERROR, adapter="wmi", name="win-lab"),
+    run_row(33, "user", last_log=WMI_ERROR, adapter="wmi", name="win-lab"),
+    run_row(24, "ai", status=3, last_log="Status Code: 400", adapter="octo-ai-scanner", name="mcp"),
+    run_row(10, "policy"),
+]
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_connections_of_a_discovery(mocked: responses.RequestsMock) -> None:
+    mocked.get(
+        RUNS_URL,
+        match=[matchers.query_param_matcher({"discovery_id": "164", "page": "1", "size": "500"})],
+        json={"count": len(ROWS), "results": ROWS},
+    )
+
+    result = run("discoveries", "connections", "164")
+
+    assert result.exit_code == 0, result.stderr
+    data = json.loads(result.stdout)
+    assert [(row["connection_id"], row["inventory"], row["status"], row["has_errors"]) for row in data] == [
+        (33, "devices", "success", True),
+        (33, "users", "success", True),
+        (24, "ais", "error", True),
+        (10, "policies", "success", False),
+    ]
+    assert data[0]["error"] == "WMI inventory collect failed for 10.0.0.5: No route to host"
+    assert data[0]["last_log"] == WMI_ERROR
+    assert (data[0]["duration"], data[0]["duration_seconds"], data[0]["queued"]) == ("49s", 49.753, "7s")
+    assert result.stderr == (
+        "2 connections left errors: win-lab (wmi), mcp (octo-ai-scanner). "
+        "Only those: octoxlabs discoveries connections 164 --failing\n"
+    )
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_failing_connections_of_the_last_discovery(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{BASE_URL}/discoveries/last", json=discovery(165))
+    mocked.get(
+        RUNS_URL,
+        match=[matchers.query_param_matcher({"discovery_id": "165", "inventory": "device"}, strict_match=False)],
+        json={"count": 2, "results": [ROWS[0], ROWS[3]]},
+    )
+
+    result = run("discoveries", "connections", "--failing", "-i", "devices")
+
+    assert result.exit_code == 0, result.stderr
+    assert [row["connection_id"] for row in json.loads(result.stdout)] == [33]
+    assert result.stderr == ""
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_no_failing_connections(mocked: responses.RequestsMock) -> None:
+    mocked.get(RUNS_URL, json={"count": 1, "results": [ROWS[3]]})
+
+    result = run("discoveries", "connections", "164", "--failing")
+
+    assert json.loads(result.stdout) == []
+    assert result.stderr == "No connection left errors in discovery 164.\n"
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_connections_table_shortens_long_errors(
+    mocked: responses.RequestsMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("COLUMNS", "400")
+    long_error = "x" * 150
+    mocked.get(RUNS_URL, json={"count": 1, "results": [run_row(5, "unknown-kind", status=9, last_log=long_error)]})
+
+    result = run("discoveries", "connections", "164", "-o", "table")
+
+    assert result.exit_code == 0, result.stderr
+    assert "x" * 99 + "…" in result.stdout
+    assert "x" * 100 not in result.stdout
+    assert "unknown-kind" in result.stdout
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_connections_without_any_discovery(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{BASE_URL}/discoveries/last", json={})
+
+    result = run("discoveries", "connections")
+
+    assert result.exit_code == ExitCode.NOT_FOUND
+    assert "Start one with: octoxlabs discoveries start" in result.stderr
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_wait_warns_about_connections_that_left_errors(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{DISCOVERIES_URL}/164", json=discovery(164))
+    mocked.get(RUNS_URL, json={"count": 2, "results": [ROWS[0], ROWS[1]]})
+
+    result = run("discoveries", "wait", "164")
+
+    assert result.exit_code == 0, result.stderr
+    assert result.stderr == (
+        "Warning: Discovery 164 is done, but 1 connection left errors: win-lab (wmi). "
+        "See them with: octoxlabs discoveries connections 164 --failing\n"
+    )
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_wait_says_nothing_more_when_connections_cannot_be_read(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{DISCOVERIES_URL}/164", json=discovery(164))
+    mocked.get(RUNS_URL, status=403, json={"detail": "You do not have permission to perform this action."})
+
+    result = run("discoveries", "wait", "164")
+
+    assert result.exit_code == 0, result.stderr
+    assert result.stderr == ""
