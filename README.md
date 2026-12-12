@@ -17,7 +17,13 @@ dashboards and the platform's settings. Every command describes itself with `--h
 
 ## Installation
 
-Python 3.11 or newer is required. [pipx](https://pipx.pypa.io) installs the CLI in an environment of its own:
+On macOS and Linux, with [Homebrew](https://brew.sh):
+
+```shell
+brew install octoxlabs/tap/octoxlabs-cli
+```
+
+Anywhere Python 3.11 or newer runs, [pipx](https://pipx.pypa.io) installs the CLI in an environment of its own:
 
 ```shell
 pipx install octoxlabs-cli
@@ -29,8 +35,6 @@ Or, with pip:
 pip install octoxlabs-cli
 ```
 
-Until the first stable release, add `--pre` to `pip install`, or `--pip-args=--pre` to `pipx install`.
-
 ### Upgrading
 
 ```shell
@@ -38,8 +42,8 @@ octoxlabs upgrade            # asks, then upgrades the way the CLI was installed
 octoxlabs upgrade --check    # only says whether a new version is out, and the command that installs it
 ```
 
-`upgrade` runs `pipx upgrade`, `uv tool upgrade`, or the pip of the CLI's virtual environment, depending on how the
-CLI was installed. It does not change an installation in the system's Python or on Windows, where the running
+`upgrade` runs `brew update && brew upgrade octoxlabs-cli`, `pipx upgrade`, `uv tool upgrade`, or the pip of the
+CLI's virtual environment, depending on how the CLI was installed. `brew upgrade octoxlabs-cli` works as well. It does not change an installation in the system's Python or on Windows, where the running
 program cannot be replaced; it shows the command to run instead. Pass `--yes` to upgrade without the question, as
 a script must.
 

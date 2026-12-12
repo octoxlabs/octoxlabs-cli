@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-12
+
+The first stable release. From this version the commands, their options, the exit codes and the fields of `-o json`
+follow Semantic Versioning: a breaking change waits for version 2. The sections below list what came before it.
+
+### Added
+
+- Homebrew: `brew install octoxlabs/tap/octoxlabs-cli` on macOS and Linux. `octoxlabs upgrade` recognises a Homebrew
+  installation and runs `brew update && brew upgrade octoxlabs-cli`; `doctor` reports it as installed with Homebrew.
+
+### Changed
+
+- Requires the octoxlabs SDK 1.0, its first stable release.
+
 ## [0.12.0.dev0] - 2026-12-12
 
 ### Added
@@ -238,7 +252,8 @@ This development release reserves the package name on PyPI.
 - An on-disk cache of access tokens, so that commands run in a row stay under the server's limit on token exchanges.
 - `--debug` to log HTTP requests to standard error.
 
-[Unreleased]: https://github.com/octoxlabs/octoxlabs-cli/compare/v0.12.0.dev0...HEAD
+[Unreleased]: https://github.com/octoxlabs/octoxlabs-cli/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/octoxlabs/octoxlabs-cli/compare/v0.12.0.dev0...v1.0.0
 [0.12.0.dev0]: https://github.com/octoxlabs/octoxlabs-cli/compare/v0.11.0.dev0...v0.12.0.dev0
 [0.11.0.dev0]: https://github.com/octoxlabs/octoxlabs-cli/compare/v0.10.0.dev0...v0.11.0.dev0
 [0.10.0.dev0]: https://github.com/octoxlabs/octoxlabs-cli/compare/v0.9.0.dev0...v0.10.0.dev0
