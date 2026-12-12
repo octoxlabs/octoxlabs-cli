@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-12
+
+### Fixed
+
+- `whoami` and `doctor` show the company's name. They showed its schema, the tenant's internal name, which is `public`
+  for the root company. In `-o json`, `company` is the name and `company_schema` the schema. A server that does not
+  return the name yet leaves the company out of the table, and `company` is `null`.
+
+### Changed
+
+- Requires the octoxlabs SDK 1.1, for the company's name.
+
 ## [1.0.1] - 2026-12-12
 
 ### Fixed
@@ -260,7 +272,8 @@ This development release reserves the package name on PyPI.
 - An on-disk cache of access tokens, so that commands run in a row stay under the server's limit on token exchanges.
 - `--debug` to log HTTP requests to standard error.
 
-[Unreleased]: https://github.com/octoxlabs/octoxlabs-cli/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/octoxlabs/octoxlabs-cli/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/octoxlabs/octoxlabs-cli/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/octoxlabs/octoxlabs-cli/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/octoxlabs/octoxlabs-cli/compare/v0.12.0.dev0...v1.0.0
 [0.12.0.dev0]: https://github.com/octoxlabs/octoxlabs-cli/compare/v0.11.0.dev0...v0.12.0.dev0
