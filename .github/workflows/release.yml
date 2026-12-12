@@ -2,6 +2,10 @@ name: Release
 
 # Publishes to PyPI when a GitHub release is published. The release tag must be the package version prefixed
 # with "v", such as v1.0.0. PyPI authenticates this workflow through Trusted Publishing; no API token is stored.
+#
+# A stable release then moves the Homebrew formula in octoxlabs/homebrew-tap to the new version: a pull request
+# opened as the Octoxlabs Homebrew Release Bot GitHub App, which the tap's tests check and its pr-pull label
+# publishes. The App is installed on the tap only; its key is a secret of the homebrew environment.
 
 on:
   release:
@@ -54,3 +58,86 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  homebrew:
+    name: Update the Homebrew formula
+    needs: publish
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: homebrew
+      url: https://github.com/octoxlabs/homebrew-tap
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - name: Wait until PyPI serves the source distribution
+        id: pypi
+        run: |
+          version="${TAG#v}"
+          for attempt in $(seq 1 60); do
+            if sdist="$(curl -sf "https://pypi.org/pypi/octoxlabs-cli/$version/json" \
+                | jq -er '.urls[] | select(.packagetype == "sdist") | "\(.url) \(.digests.sha256)"')"; then
+              read -r url sha256 <<< "$sdist"
+              echo "url=$url" >> "$GITHUB_OUTPUT"
+              echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::PyPI does not serve octoxlabs-cli $version"
+          exit 1
+
+      - name: Get a token for the tap
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.HOMEBREW_TAP_APP_CLIENT_ID }}
+          private-key: ${{ secrets.HOMEBREW_TAP_APP_PRIVATE_KEY }}
+          owner: octoxlabs
+          repositories: homebrew-tap
+
+      - name: Set up Homebrew
+        uses: Homebrew/actions/setup-homebrew@9938643fc0d849caeb9950072e7d54294e160eb2 # main
+        with:
+          token: ${{ github.token }}
+
+      # bump-formula-pr also updates the formula's Python resources, and pushes its branch with the App's token.
+      - name: Open the pull request
+        id: bump
+        env:
+          HOMEBREW_GITHUB_API_TOKEN: ${{ steps.app.outputs.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          URL: ${{ steps.pypi.outputs.url }}
+          SHA256: ${{ steps.pypi.outputs.sha256 }}
+        run: |
+          user_id="$(gh api "/users/${APP_SLUG}[bot]" --jq .id)"
+          export HOMEBREW_GIT_NAME="${APP_SLUG}[bot]"
+          export HOMEBREW_GIT_EMAIL="${user_id}+${APP_SLUG}[bot]@users.noreply.github.com"
+          brew tap octoxlabs/tap
+          brew bump-formula-pr --no-browse --no-audit --no-fork --url="$URL" --sha256="$SHA256" \
+            --message="Opened by the release workflow of octoxlabs-cli $TAG." octoxlabs/tap/octoxlabs-cli
+          pr="$(gh pr list --repo octoxlabs/homebrew-tap --head "bump-octoxlabs-cli-${TAG#v}" --json url --jq '.[0].url')"
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"
+
+      # A label added with the App's token starts the tap's publish workflow; one added with GITHUB_TOKEN would not.
+      - name: Publish the pull request once its tests pass
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          PR: ${{ steps.bump.outputs.pr }}
+        run: |
+          until [ "$(gh pr view "$PR" --json statusCheckRollup --jq '.statusCheckRollup | length')" -gt 0 ]; do
+            sleep 15
+          done
+          gh pr checks "$PR" --watch --fail-fast --interval 30
+          gh pr edit "$PR" --add-label pr-pull
+          for attempt in $(seq 1 60); do
+            if [ "$(gh pr view "$PR" --json state --jq .state)" != OPEN ]; then
+              echo "Published: $PR"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::$PR was labelled pr-pull, but the tap's publish workflow did not close it"
+          exit 1
