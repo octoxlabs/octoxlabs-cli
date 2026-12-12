@@ -38,17 +38,21 @@ def versions(monkeypatch: pytest.MonkeyPatch) -> Any:
 
     def set_versions(
         current: str, latest: str | Exception, installation: Installation = PIPX, installed: str | None = ""
-    ) -> None:
-        """``installed`` is the version found after upgrading: ``latest`` unless given, ``None`` if unreadable."""
+    ) -> mock.Mock:
+        """``installed`` is the version found after upgrading: ``latest`` unless given, ``None`` if unreadable.
+
+        Returns the mock that reads the installed version.
+        """
         monkeypatch.setattr(upgrade, "current_version", lambda: Version(current))
         after = installed if installed != "" else (latest if isinstance(latest, str) else current)
-        found = Version(after) if after else None
-        monkeypatch.setattr(upgrade, "installed_version", mock.Mock(return_value=found))
+        installed_version = mock.Mock(return_value=Version(after) if after else None)
+        monkeypatch.setattr(upgrade, "installed_version", installed_version)
         monkeypatch.setattr(upgrade, "detect_installation", lambda prerelease: installation)
         if isinstance(latest, Exception):
             monkeypatch.setattr(upgrade, "latest_version", mock.Mock(side_effect=latest))
         else:
             monkeypatch.setattr(upgrade, "latest_version", lambda prerelease, timeout: Version(latest))
+        return installed_version
 
     return set_versions
 
@@ -119,7 +123,7 @@ def test_an_upgrade_that_changed_nothing_fails(versions: Any, subprocess_run: mo
 
 
 def test_a_homebrew_upgrade_updates_the_formulae_first(versions: Any, subprocess_run: mock.Mock) -> None:
-    versions("1.0.0", "1.1.0", installation=HOMEBREW)
+    installed_version = versions("1.0.0", "1.1.0", installation=HOMEBREW)
 
     result = run("upgrade", "--yes", "-o", "json")
 
@@ -130,7 +134,7 @@ def test_a_homebrew_upgrade_updates_the_formulae_first(versions: Any, subprocess
         ("brew", "update"),
         ("brew", "upgrade", "octoxlabs-cli"),
     ]
-    upgrade.installed_version.assert_called_once_with("/opt/homebrew/opt/octoxlabs-cli/libexec/bin/python")
+    installed_version.assert_called_once_with("/opt/homebrew/opt/octoxlabs-cli/libexec/bin/python")
 
 
 def test_a_homebrew_formula_behind_pypi(versions: Any, subprocess_run: mock.Mock) -> None:
