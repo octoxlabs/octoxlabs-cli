@@ -116,6 +116,8 @@ jobs:
           export HOMEBREW_GIT_NAME="${APP_SLUG}[bot]"
           export HOMEBREW_GIT_EMAIL="${user_id}+${APP_SLUG}[bot]@users.noreply.github.com"
           brew tap octoxlabs/tap
+          # Homebrew 7 loads formulae only from taps it trusts; this is ours.
+          brew trust octoxlabs/tap
           brew bump-formula-pr --no-browse --no-audit --no-fork --url="$URL" --sha256="$SHA256" \
             --message="Opened by the release workflow of octoxlabs-cli $TAG." octoxlabs/tap/octoxlabs-cli
           pr="$(gh pr list --repo octoxlabs/homebrew-tap --head "bump-octoxlabs-cli-${TAG#v}" --json url --jq '.[0].url')"
