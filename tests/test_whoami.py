@@ -30,6 +30,7 @@ def me(**changes: Any) -> dict[str, Any]:
         "adapters": ["Active Directory", "CrowdStrike"],
         "all_adapters": False,
         "company_schema": "public",
+        "company_name": "Example Corp",
         **changes,
     }
 
@@ -48,7 +49,8 @@ def test_json_lists_everything(mocked: responses.RequestsMock) -> None:
         "email": "automation@example.com",
         "role": "normal",
         "groups": ["Readers", "Responders"],
-        "company": "public",
+        "company": "Example Corp",
+        "company_schema": "public",
         "is_company_admin": False,
         "is_ldap": False,
         "otp_enabled": False,
@@ -69,7 +71,21 @@ def test_a_table_counts_the_permissions(mocked: responses.RequestsMock) -> None:
     assert rows["groups"] == "Readers, Responders"
     assert rows["adapters"] == "Active Directory, CrowdStrike"
     assert rows["permissions"] == "2"
+    assert rows["company"] == "Example Corp"
+    assert "company_schema" not in rows
     assert "discoveries.add_discovery" not in result.stdout
+
+
+def test_a_server_without_the_company_name_shows_no_company(mocked: responses.RequestsMock) -> None:
+    mocked.get(ME_URL, json=me(company_name=None))
+
+    table = run("whoami", "-o", "table")
+    data = json.loads(run("whoami", "-o", "json").stdout)
+
+    rows = {line.split(maxsplit=1)[0] for line in table.stdout.splitlines()}
+    assert "company" not in rows
+    assert "public" not in table.stdout
+    assert (data["company"], data["company_schema"]) == (None, "public")
 
 
 def test_a_table_says_all_adapters(mocked: responses.RequestsMock) -> None:

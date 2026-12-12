@@ -425,6 +425,8 @@ class Doctor:
             f"role {user.role}" if user.role else "no role",
             f"groups: {groups}",
         ]
+        if user.company_name:
+            parts.append(f"company {user.company_name}")
         if user.is_company_admin:
             parts.append("company admin")
         if user.role == "auditor":
@@ -439,7 +441,8 @@ class Doctor:
                 "email": user.email or None,
                 "role": user.role,
                 "groups": [group.name for group in user.groups],
-                "company": user.company_schema,
+                "company": user.company_name,
+                "company_schema": user.company_schema,
             },
         )
 

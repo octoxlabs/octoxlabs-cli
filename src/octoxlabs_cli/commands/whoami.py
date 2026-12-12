@@ -17,7 +17,7 @@ EPILOG = """[bold]Examples[/bold]
   octoxlabs whoami -o json
 
 The token acts with this user's role, groups and permissions. Tables show how many
-permissions the user has; JSON lists them.
+permissions the user has; JSON lists them, with the company's internal name as company_schema.
 """
 
 
@@ -31,7 +31,8 @@ def record(user: CurrentUser, url: str) -> dict[str, Any]:
         "email": user.email,
         "role": user.role,
         "groups": [group.name for group in user.groups],
-        "company": user.company_schema,
+        "company": user.company_name,
+        "company_schema": user.company_schema,
         "is_company_admin": user.is_company_admin,
         "is_ldap": user.is_ldap,
         "otp_enabled": user.otp_enabled,
@@ -53,4 +54,9 @@ def whoami(ctx: typer.Context, output: OutputOption = None) -> None:
         data["permissions"] = len(data["permissions"])
         if data["all_adapters"]:
             data["adapters"] = "all"
+        # The schema is the tenant's internal name, public for the root company: no name for people to read. A
+        # server that does not return the company's name leaves the row out rather than show the schema instead.
+        del data["company_schema"]
+        if data["company"] is None:
+            del data["company"]
     out.object(data)
