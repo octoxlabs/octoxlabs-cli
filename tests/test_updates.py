@@ -129,8 +129,8 @@ def test_homebrew_installation(installed: Any, prefix: str, homebrew: str) -> No
 
     assert installation.method is InstallMethod.HOMEBREW
     assert installation.prepare == ("brew", "update")
-    assert installation.command == ("brew", "upgrade", "octoxlabs-cli")
-    assert installation.shell_command == "brew update && brew upgrade octoxlabs-cli"
+    assert installation.command == ("brew", "upgrade", "octoxlabs/tap/octoxlabs-cli")
+    assert installation.shell_command == "brew update && brew upgrade octoxlabs/tap/octoxlabs-cli"
     assert installation.python == f"{homebrew}/opt/octoxlabs-cli/libexec/bin/python"
     assert installation.automatic
 

@@ -42,10 +42,10 @@ octoxlabs upgrade            # asks, then upgrades the way the CLI was installed
 octoxlabs upgrade --check    # only says whether a new version is out, and the command that installs it
 ```
 
-`upgrade` runs `brew update && brew upgrade octoxlabs-cli`, `pipx upgrade`, `uv tool upgrade`, or the pip of the
-CLI's virtual environment, depending on how the CLI was installed. `brew upgrade octoxlabs-cli` works as well. It does not change an installation in the system's Python or on Windows, where the running
-program cannot be replaced; it shows the command to run instead. Pass `--yes` to upgrade without the question, as
-a script must.
+`upgrade` runs `brew update && brew upgrade octoxlabs/tap/octoxlabs-cli`, `pipx upgrade`, `uv tool upgrade`, or the pip
+of the CLI's virtual environment, depending on how the CLI was installed. It does not change an installation in the
+system's Python or on Windows, where the running program cannot be replaced; it shows the command to run instead.
+Pass `--yes` to upgrade without the question, as a script must.
 
 Once a day at most, the CLI asks PyPI whether a new version is out, and mentions it on standard error when a
 command ends. It does so only at a terminal: never when its output goes to a pipe or a file, and never in CI. Set
