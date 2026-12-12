@@ -68,7 +68,8 @@ Maintainers release from GitHub:
 2. Merge to `main`.
 3. Publish a GitHub release tagged `v<version>`, such as `v0.1.0`. The release workflow builds the package and
    publishes it to PyPI through Trusted Publishing, after a maintainer approves the `pypi` environment.
-4. For a stable release, the workflow then opens a pull request in
-   [octoxlabs/homebrew-tap](https://github.com/octoxlabs/homebrew-tap) that moves the Homebrew formula to the new
-   version, waits for the tap's tests and publishes it with the `pr-pull` label. If the tests fail, the pull request
-   stays open and the release workflow fails: fix the formula there, then add the label by hand.
+4. Homebrew follows about a day later: Homebrew takes a release only once it is a day old. The `autobump` workflow of
+   [octoxlabs/homebrew-tap](https://github.com/octoxlabs/homebrew-tap), which runs every six hours, then opens a
+   pull request that moves the formula to the new stable version, and publishes it once the tap's tests pass. If
+   they fail, the pull request stays open and `autobump` fails: fix the formula there, then add the `pr-pull` label
+   by hand.

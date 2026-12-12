@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `upgrade` tells a Homebrew installation behind PyPI that the formula follows each release about a day later:
+  Homebrew takes a release only once it is a day old.
+
 ## [1.0.2] - 2026-12-12
 
 ### Fixed
