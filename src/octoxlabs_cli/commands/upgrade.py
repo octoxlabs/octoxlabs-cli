@@ -18,6 +18,7 @@ from octoxlabs_cli.state import get_state
 from octoxlabs_cli.updates import (
     PACKAGE,
     CheckCache,
+    InstallMethod,
     UpdateCheckError,
     current_version,
     detect_installation,
@@ -26,6 +27,11 @@ from octoxlabs_cli.updates import (
 )
 
 CHECK_TIMEOUT: Final = 10.0
+
+_LAGGING: Final = {
+    InstallMethod.PIPX: "PyPI can take a few minutes to serve a new version to installers. Try again later.",
+    InstallMethod.HOMEBREW: "The Homebrew formula is updated shortly after each release on PyPI. Try again later.",
+}
 
 EPILOG = """[bold]Examples[/bold]
 
@@ -56,7 +62,7 @@ def upgrade(
         ) from error
     CheckCache.default(get_state(ctx).environ).set(latest, prerelease=prerelease, now=time.time())
 
-    command = shlex.join(installation.command)
+    command = installation.shell_command
     result = {
         "current": str(current),
         "latest": str(latest),
@@ -84,22 +90,28 @@ def upgrade(
     )
 
     out.message(f"Running: {command}")
-    try:
-        # The child's output is progress, not the command's result: it goes to standard error.
-        completed = subprocess.run(installation.command, stdout=sys.stderr, check=False)  # noqa: S603 - fixed argv
-    except OSError as error:
-        raise CLIError(f"Could not run '{command}': {error}", hint=f"Upgrade it with: {command}") from error
-    if completed.returncode != 0:
-        raise CLIError(f"'{command}' failed with exit code {completed.returncode}")
-    installed = installed_version()
+    for step in (installation.prepare, installation.command):
+        if step:
+            _run(step, command)
+    installed = installed_version(installation.python)
     if installed is not None and not installed > current:
         # The tool can succeed without upgrading, as pip does while PyPI's index lags behind a new release.
         raise CLIError(
             f"'{command}' finished, but {PACKAGE} is still {installed}",
-            hint="PyPI can take a few minutes to serve a new version to installers. Try again later.",
+            hint=_LAGGING.get(installation.method, _LAGGING[InstallMethod.PIPX]),
         )
     upgraded_to = installed or latest
     out.object(
         {**result, "upgraded": True, "installed": str(installed) if installed else None},
         summary=f"Upgraded {PACKAGE} from {current} to {upgraded_to}",
     )
+
+
+def _run(step: tuple[str, ...], command: str) -> None:
+    try:
+        # The child's output is progress, not the command's result: it goes to standard error.
+        completed = subprocess.run(step, stdout=sys.stderr, check=False)  # noqa: S603 - fixed argv
+    except OSError as error:
+        raise CLIError(f"Could not run '{command}': {error}", hint=f"Upgrade it with: {command}") from error
+    if completed.returncode != 0:
+        raise CLIError(f"'{shlex.join(step)}' failed with exit code {completed.returncode}")

@@ -18,6 +18,13 @@ from octoxlabs_cli.updates import CheckCache, Installation, InstallMethod, Updat
 from tests.conftest import run
 
 PIPX = Installation(method=InstallMethod.PIPX, command=("pipx", "upgrade", "octoxlabs-cli"), automatic=True)
+HOMEBREW = Installation(
+    method=InstallMethod.HOMEBREW,
+    prepare=("brew", "update"),
+    command=("brew", "upgrade", "octoxlabs-cli"),
+    automatic=True,
+    python="/opt/homebrew/opt/octoxlabs-cli/libexec/bin/python",
+)
 SYSTEM = Installation(
     method=InstallMethod.OTHER,
     command=("/usr/bin/python3", "-m", "pip", "install", "--upgrade", "octoxlabs-cli"),
@@ -35,7 +42,8 @@ def versions(monkeypatch: pytest.MonkeyPatch) -> Any:
         """``installed`` is the version found after upgrading: ``latest`` unless given, ``None`` if unreadable."""
         monkeypatch.setattr(upgrade, "current_version", lambda: Version(current))
         after = installed if installed != "" else (latest if isinstance(latest, str) else current)
-        monkeypatch.setattr(upgrade, "installed_version", lambda: Version(after) if after else None)
+        found = Version(after) if after else None
+        monkeypatch.setattr(upgrade, "installed_version", mock.Mock(return_value=found))
         monkeypatch.setattr(upgrade, "detect_installation", lambda prerelease: installation)
         if isinstance(latest, Exception):
             monkeypatch.setattr(upgrade, "latest_version", mock.Mock(side_effect=latest))
@@ -110,6 +118,41 @@ def test_an_upgrade_that_changed_nothing_fails(versions: Any, subprocess_run: mo
     assert "Try again later." in result.stderr
 
 
+def test_a_homebrew_upgrade_updates_the_formulae_first(versions: Any, subprocess_run: mock.Mock) -> None:
+    versions("1.0.0", "1.1.0", installation=HOMEBREW)
+
+    result = run("upgrade", "--yes", "-o", "json")
+
+    assert result.exit_code == 0, result.stderr
+    assert json.loads(result.stdout)["command"] == "brew update && brew upgrade octoxlabs-cli"
+    assert "Running: brew update && brew upgrade octoxlabs-cli" in result.stderr
+    assert [call.args[0] for call in subprocess_run.call_args_list] == [
+        ("brew", "update"),
+        ("brew", "upgrade", "octoxlabs-cli"),
+    ]
+    upgrade.installed_version.assert_called_once_with("/opt/homebrew/opt/octoxlabs-cli/libexec/bin/python")
+
+
+def test_a_homebrew_formula_behind_pypi(versions: Any, subprocess_run: mock.Mock) -> None:
+    versions("1.0.0", "1.1.0", installation=HOMEBREW, installed="1.0.0")
+
+    result = run("upgrade", "--yes", "-o", "json")
+
+    assert result.exit_code == ExitCode.ERROR
+    assert "The Homebrew formula is updated shortly after each release on PyPI." in result.stderr
+
+
+def test_a_failed_homebrew_update_stops_the_upgrade(versions: Any, subprocess_run: mock.Mock) -> None:
+    versions("1.0.0", "1.1.0", installation=HOMEBREW)
+    subprocess_run.return_value = subprocess.CompletedProcess([], 1)
+
+    result = run("upgrade", "--yes", "-o", "json")
+
+    assert result.exit_code == ExitCode.ERROR
+    assert "'brew update' failed with exit code 1" in result.stderr
+    assert subprocess_run.call_count == 1
+
+
 def test_an_upgrade_whose_result_cannot_be_read(versions: Any, subprocess_run: mock.Mock) -> None:
     versions("0.1.0", "0.2.0", installed=None)
 
@@ -129,6 +172,8 @@ def test_installed_version_reads_a_new_process(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr("octoxlabs_cli.updates.subprocess.run", fake_run)
     assert updates.installed_version() == Version("0.3.0")
     assert calls[0][0] == sys.executable
+    assert updates.installed_version("/opt/homebrew/opt/octoxlabs-cli/libexec/bin/python") == Version("0.3.0")
+    assert calls[1][0] == "/opt/homebrew/opt/octoxlabs-cli/libexec/bin/python"
 
 
 @pytest.mark.parametrize(

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import os
 import platform
-import shlex
 import socket
 import ssl
 import time
@@ -519,7 +518,7 @@ class Doctor:
             return Check(name="cli", status=Status.OK, detail=f"{detail}; could not reach PyPI for updates", data=data)
         data["latest_version"] = str(latest)
         if latest > current:
-            command = "octoxlabs upgrade" if installation.automatic else shlex.join(installation.command)
+            command = "octoxlabs upgrade" if installation.automatic else installation.shell_command
             return Check(
                 name="cli",
                 status=Status.WARNING,
@@ -622,6 +621,7 @@ class Doctor:
 
 
 _INSTALLED: Final = {
+    InstallMethod.HOMEBREW: "installed with Homebrew",
     InstallMethod.PIPX: "installed with pipx",
     InstallMethod.UV: "installed with uv",
     InstallMethod.VIRTUALENV: "installed with pip in a virtual environment",

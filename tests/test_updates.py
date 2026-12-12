@@ -114,6 +114,42 @@ def test_windows_installations_are_not_upgraded_automatically(installed: Any) ->
     assert not detect_installation(prerelease=False).automatic
 
 
+@pytest.mark.parametrize(
+    ("prefix", "homebrew"),
+    [
+        ("/opt/homebrew/Cellar/octoxlabs-cli/1.0.0/libexec", "/opt/homebrew"),
+        ("/usr/local/Cellar/octoxlabs-cli/1.0.0_1/libexec", "/usr/local"),
+        ("/home/linuxbrew/.linuxbrew/Cellar/octoxlabs-cli/1.0.0/libexec", "/home/linuxbrew/.linuxbrew"),
+    ],
+)
+def test_homebrew_installation(installed: Any, prefix: str, homebrew: str) -> None:
+    installed(prefix)
+
+    installation = detect_installation(prerelease=False)
+
+    assert installation.method is InstallMethod.HOMEBREW
+    assert installation.prepare == ("brew", "update")
+    assert installation.command == ("brew", "upgrade", "octoxlabs-cli")
+    assert installation.shell_command == "brew update && brew upgrade octoxlabs-cli"
+    assert installation.python == f"{homebrew}/opt/octoxlabs-cli/libexec/bin/python"
+    assert installation.automatic
+
+
+def test_homebrew_is_found_through_its_opt_link(installed: Any, tmp_path: Path) -> None:
+    keg = tmp_path / "Cellar" / "octoxlabs-cli" / "1.0.0" / "libexec"
+    keg.mkdir(parents=True)
+    (tmp_path / "opt").mkdir()
+    (tmp_path / "opt" / "octoxlabs-cli").symlink_to(keg.parent)
+    installed(str(tmp_path / "opt" / "octoxlabs-cli" / "libexec"))
+
+    assert detect_installation(prerelease=False).method is InstallMethod.HOMEBREW
+
+
+def test_another_homebrew_formula_is_not_this_one(installed: Any) -> None:
+    installed("/opt/homebrew/Cellar/python@3.13/3.13.5/Frameworks/Python.framework/Versions/3.13")
+    assert detect_installation(prerelease=False).method is not InstallMethod.HOMEBREW
+
+
 def test_source_checkout(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(updates, "_is_editable", lambda: True)
 

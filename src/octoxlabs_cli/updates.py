@@ -1,7 +1,8 @@
 """Find new versions of the CLI on PyPI, and the command that upgrades it the way it was installed.
 
-The CLI is a Python package, so how to upgrade it depends on how it was installed: pipx, uv, a virtual environment,
-or a source checkout each need a different command, and some installations must not be changed by the CLI itself.
+The CLI is a Python package, so how to upgrade it depends on how it was installed: Homebrew, pipx, uv, a virtual
+environment or a source checkout each need a different command, and some installations must not be changed by the CLI
+itself.
 """
 
 from __future__ import annotations
@@ -9,6 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -48,6 +50,7 @@ class UpdateCheckError(Exception):
 
 
 class InstallMethod(StrEnum):
+    HOMEBREW = "homebrew"
     PIPX = "pipx"
     UV = "uv"
     VIRTUALENV = "virtualenv"
@@ -64,6 +67,16 @@ class Installation:
     """The command that upgrades this installation."""
     automatic: bool
     """Whether ``octoxlabs upgrade`` may run the command itself, rather than only show it."""
+    prepare: tuple[str, ...] | None = None
+    """A command to run before :attr:`command`, as Homebrew's ``brew update``."""
+    python: str | None = None
+    """The Python of the upgraded installation, when it is not the running one."""
+
+    @property
+    def shell_command(self) -> str:
+        """The commands as a person would type them."""
+        steps = (self.prepare, self.command) if self.prepare else (self.command,)
+        return " && ".join(shlex.join(step) for step in steps)
 
 
 def current_version() -> Version:
@@ -76,6 +89,17 @@ def detect_installation(*, prerelease: bool) -> Installation:
         return Installation(method=InstallMethod.SOURCE, command=("git", "pull"), automatic=False)
 
     prefix = Path(sys.prefix)
+    homebrew = _homebrew_prefix(prefix)
+    if homebrew is not None:
+        # brew refreshes its formulae only once a day by itself: 'brew update' first finds a release made since.
+        # The upgrade removes the running version's folder, so the new version is read through Homebrew's opt link.
+        return Installation(
+            method=InstallMethod.HOMEBREW,
+            prepare=("brew", "update"),
+            command=("brew", "upgrade", PACKAGE),
+            automatic=True,
+            python=str(homebrew / "opt" / PACKAGE / "libexec" / "bin" / "python"),
+        )
     # pip keeps the package index in its HTTP cache, and can serve a copy older than a release for a while: an
     # upgrade right after a release would then stay on the old version. --no-cache-dir reads the index afresh.
     pip_options = ("--pre", "--no-cache-dir") if prerelease else ("--no-cache-dir",)
@@ -93,6 +117,17 @@ def detect_installation(*, prerelease: bool) -> Installation:
         return Installation(method=InstallMethod.VIRTUALENV, command=pip, automatic=automatic)
     # The system's or the user's Python: changing it could break packages the operating system relies on.
     return Installation(method=InstallMethod.OTHER, command=pip, automatic=False)
+
+
+def _homebrew_prefix(prefix: Path) -> Path | None:
+    """Homebrew's prefix, when the CLI runs from its formula: ``<prefix>/Cellar/octoxlabs-cli/<version>/libexec``."""
+    # Through Homebrew's opt link the path names no Cellar until it is resolved.
+    for path in (prefix, prefix.resolve()):
+        parts = path.parts
+        for index in range(len(parts) - 2):
+            if parts[index] == "Cellar" and parts[index + 1] == PACKAGE:
+                return Path(*parts[:index])
+    return None
 
 
 def _is_editable() -> bool:
@@ -133,15 +168,15 @@ def latest_version(*, prerelease: bool, timeout: float) -> Version:
     return max(versions)
 
 
-def installed_version() -> Version | None:
-    """The version installed now for this Python, or ``None`` if it cannot be read.
+def installed_version(python: str | None = None) -> Version | None:
+    """The version installed now for ``python``, by default this one, or ``None`` if it cannot be read.
 
     It is read by a new process: the running one still has the version it started with.
     """
     script = f"import importlib.metadata as m; print(m.version({PACKAGE!r}))"
     try:
         completed = subprocess.run(  # noqa: S603 - fixed argv
-            [sys.executable, "-c", script], capture_output=True, text=True, timeout=30, check=False
+            [python or sys.executable, "-c", script], capture_output=True, text=True, timeout=30, check=False
         )
     except (OSError, subprocess.SubprocessError):
         return None
