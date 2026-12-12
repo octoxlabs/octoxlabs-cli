@@ -37,6 +37,8 @@ logger = logging.getLogger(__name__)
 
 PACKAGE: Final = "octoxlabs-cli"
 PYPI_URL: Final = f"https://pypi.org/pypi/{PACKAGE}/json"
+HOMEBREW_FORMULA: Final = f"octoxlabs/tap/{PACKAGE}"
+"""The formula's full name: Homebrew 7 loads a formula of a tap it does not trust only when given its full name."""
 CHECK_INTERVAL: Final = 24 * 60 * 60
 """Seconds between two checks for the notice."""
 NOTICE_WAIT: Final = 1.0
@@ -96,7 +98,7 @@ def detect_installation(*, prerelease: bool) -> Installation:
         return Installation(
             method=InstallMethod.HOMEBREW,
             prepare=("brew", "update"),
-            command=("brew", "upgrade", PACKAGE),
+            command=("brew", "upgrade", HOMEBREW_FORMULA),
             automatic=True,
             python=str(homebrew / "opt" / PACKAGE / "libexec" / "bin" / "python"),
         )

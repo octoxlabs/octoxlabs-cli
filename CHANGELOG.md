@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-12
+
+### Fixed
+
+- `octoxlabs upgrade` names the Homebrew formula in full, `brew upgrade octoxlabs/tap/octoxlabs-cli`. Homebrew 7
+  refuses to load a formula from a tap it does not trust when given its short name, as it did for an installation
+  made before Homebrew 7; given the full name, it trusts that formula and upgrades it.
+
 ## [1.0.0] - 2026-12-12
 
 The first stable release. From this version the commands, their options, the exit codes and the fields of `-o json`
@@ -252,7 +260,8 @@ This development release reserves the package name on PyPI.
 - An on-disk cache of access tokens, so that commands run in a row stay under the server's limit on token exchanges.
 - `--debug` to log HTTP requests to standard error.
 
-[Unreleased]: https://github.com/octoxlabs/octoxlabs-cli/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/octoxlabs/octoxlabs-cli/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/octoxlabs/octoxlabs-cli/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/octoxlabs/octoxlabs-cli/compare/v0.12.0.dev0...v1.0.0
 [0.12.0.dev0]: https://github.com/octoxlabs/octoxlabs-cli/compare/v0.11.0.dev0...v0.12.0.dev0
 [0.11.0.dev0]: https://github.com/octoxlabs/octoxlabs-cli/compare/v0.10.0.dev0...v0.11.0.dev0

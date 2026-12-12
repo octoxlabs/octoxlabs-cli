@@ -21,7 +21,7 @@ PIPX = Installation(method=InstallMethod.PIPX, command=("pipx", "upgrade", "octo
 HOMEBREW = Installation(
     method=InstallMethod.HOMEBREW,
     prepare=("brew", "update"),
-    command=("brew", "upgrade", "octoxlabs-cli"),
+    command=("brew", "upgrade", "octoxlabs/tap/octoxlabs-cli"),
     automatic=True,
     python="/opt/homebrew/opt/octoxlabs-cli/libexec/bin/python",
 )
@@ -128,11 +128,11 @@ def test_a_homebrew_upgrade_updates_the_formulae_first(versions: Any, subprocess
     result = run("upgrade", "--yes", "-o", "json")
 
     assert result.exit_code == 0, result.stderr
-    assert json.loads(result.stdout)["command"] == "brew update && brew upgrade octoxlabs-cli"
-    assert "Running: brew update && brew upgrade octoxlabs-cli" in result.stderr
+    assert json.loads(result.stdout)["command"] == "brew update && brew upgrade octoxlabs/tap/octoxlabs-cli"
+    assert "Running: brew update && brew upgrade octoxlabs/tap/octoxlabs-cli" in result.stderr
     assert [call.args[0] for call in subprocess_run.call_args_list] == [
         ("brew", "update"),
-        ("brew", "upgrade", "octoxlabs-cli"),
+        ("brew", "upgrade", "octoxlabs/tap/octoxlabs-cli"),
     ]
     installed_version.assert_called_once_with("/opt/homebrew/opt/octoxlabs-cli/libexec/bin/python")
 
