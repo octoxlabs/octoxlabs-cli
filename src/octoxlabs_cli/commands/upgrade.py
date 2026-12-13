@@ -30,7 +30,7 @@ CHECK_TIMEOUT: Final = 10.0
 
 _LAGGING: Final = {
     InstallMethod.PIPX: "PyPI can take a few minutes to serve a new version to installers. Try again later.",
-    InstallMethod.HOMEBREW: "The Homebrew formula is updated shortly after each release on PyPI. Try again later.",
+    InstallMethod.HOMEBREW: "The Homebrew formula follows each release on PyPI about a day later. Try again tomorrow.",
 }
 
 EPILOG = """[bold]Examples[/bold]

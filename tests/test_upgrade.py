@@ -143,7 +143,7 @@ def test_a_homebrew_formula_behind_pypi(versions: Any, subprocess_run: mock.Mock
     result = run("upgrade", "--yes", "-o", "json")
 
     assert result.exit_code == ExitCode.ERROR
-    assert "The Homebrew formula is updated shortly after each release on PyPI." in result.stderr
+    assert "The Homebrew formula follows each release on PyPI about a day later." in result.stderr
 
 
 def test_a_failed_homebrew_update_stops_the_upgrade(versions: Any, subprocess_run: mock.Mock) -> None:
