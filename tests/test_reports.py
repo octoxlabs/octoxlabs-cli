@@ -201,6 +201,44 @@ def test_create_usage_errors(arguments: list[str], message: str) -> None:
     assert message in error_text(result)
 
 
+@pytest.mark.parametrize(
+    ("arguments", "inventory", "options"),
+    [
+        ([], "cryptographies", None),
+        (["-i", "pqc"], "cryptographies", ["cryptographies"]),
+        (["-i", "certificates"], "certificates", ["certificates"]),
+        (["-i", "certificates", "-i", "pqc"], "cryptographies", ["cryptographies", "certificates"]),
+        (["-i", "certificates,pqc,pqc"], "cryptographies", ["cryptographies", "certificates"]),
+    ],
+)
+def test_create_a_cbom_of_some_inventories(
+    mocked: responses.RequestsMock, arguments: list[str], inventory: str, options: list[str] | None
+) -> None:
+    expected_item: dict[str, Any] = {"title": "T", "template": "cbom", "report_format": "json", "inventory": inventory}
+    if options is not None:
+        expected_item["options"] = {"inventories": options}
+    mocked.post(REPORTS_URL, match=body({"title": "T", "items": [expected_item]}), status=201, json=report(status=1))
+
+    result = run("reports", "create", "-t", "T", "--format", "json", "--template", "cbom", *arguments)
+
+    assert result.exit_code == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    ("arguments", "message"),
+    [
+        (["--template", "cbom", "-i", "pqc,devices"], "a cbom report holds pqc and certificates, not devices"),
+        (["-i", "devices", "-i", "users"], "only the cbom template takes several inventories"),
+    ],
+)
+@pytest.mark.parametrize("command", [["create"], ["schedules", "create", "--weekly", "mon", "--at", "06:00"]])
+def test_inventories_a_report_cannot_take(command: list[str], arguments: list[str], message: str) -> None:
+    result = run("reports", *command, "-t", "T", "--format", "json", *arguments)
+
+    assert result.exit_code == ExitCode.USAGE
+    assert message in error_text(result)
+
+
 def test_create_waits_and_saves(mocked: responses.RequestsMock, tmp_path: Path) -> None:
     mocked.post(REPORTS_URL, status=201, json=report(status=1))
     mocked.get(f"{REPORTS_URL}/7", json=report(status=1))
