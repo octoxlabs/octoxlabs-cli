@@ -70,6 +70,7 @@ The file is a zip. Exit code 11 means that it failed, or that only some of its f
 
 ```shell
 octoxlabs queries list --search windows -o json                       # is there a saved query already?
+octoxlabs queries folders list -o json                                # where to keep a new one: --folder PATH
 octoxlabs queries create --help
 octoxlabs dashboards list -o json
 octoxlabs dashboards charts create DASHBOARD -n "Windows" --type number --row QUERY_ID=Windows
@@ -78,6 +79,9 @@ octoxlabs dashboards widgets options query-trend                      # before c
 
 Others may use the dashboard too: look at it with `octoxlabs dashboards data DASHBOARD -o json` before changing or
 deleting anything on it.
+
+`octoxlabs queries folders delete` also deletes every query in the folder. Run it without `--yes` first: it fails, but
+shows what would go and what uses those queries. Tell the user that before deleting.
 
 ## When there is no command for it
 

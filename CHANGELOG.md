@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-31
+
+### Added
+
+- `queries folders list|create|rename|delete`: the folders of saved queries, named by path (`Security/EDR`) or id.
+  Deleting a folder deletes the folders and queries in it, so `delete` first shows what would go and what uses it.
+- `queries move ID... --folder FOLDER` puts queries in a folder; `--root` takes them out.
+- `queries create --folder` and `queries list --folder`.
+
+### Changed
+
+- Requires the octoxlabs SDK 1.3.
+
 ## [1.1.0] - 2026-12-31
 
 ### Added
