@@ -441,6 +441,18 @@ octoxlabs queries delete 68d3dcf0-d6fd
 `queries list` leaves out the temporary queries the platform saves on its own; `--temporary` lists those instead.
 Commands that delete ask first at a terminal; scripts and agents pass `--yes`.
 
+Folders keep saved queries in order. Each holds the queries of one inventory, and is named by its path or its id:
+
+```shell
+octoxlabs queries folders list
+octoxlabs queries folders create Security/EDR                    # in the folder Security, which must exist
+octoxlabs queries create -n "No EDR" -t "NOT Adapters = crowdstrike" --folder Security/EDR
+octoxlabs queries move 68d3dcf0-d6fd --folder Security/EDR       # or --root, out of its folder
+octoxlabs queries list --folder Security/EDR
+octoxlabs queries folders rename Security/EDR XDR
+octoxlabs queries folders delete Security/XDR                    # with the folders and queries in it
+```
+
 ## Cases
 
 Cases track work on device and vulnerability records, assigned to a user, a team or both. A case is named by its key,
