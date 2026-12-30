@@ -102,10 +102,7 @@ class Output:
         if self.format is OutputFormat.JSON:
             self._write_json(materialized, indent=2)
         else:
-            table = Table(*(column.title for column in columns))
-            for row in materialized:
-                table.add_row(*(format_cell(row.get(column.key)) for column in columns))
-            self._console().print(table)
+            self._console().print(table_of(materialized, columns))
         return len(materialized)
 
     @contextmanager
@@ -154,6 +151,14 @@ class Progress:
     def update(self, text: str) -> None:
         if self._show is not None:
             self._show(text)
+
+
+def table_of(rows: Iterable[Mapping[str, Any]], columns: Sequence[Column], *, title: str | None = None) -> Table:
+    """The rows as a table, for a result that shows several."""
+    table = Table(*(column.title for column in columns), title=title, title_justify="left")
+    for row in rows:
+        table.add_row(*(format_cell(row.get(column.key)) for column in columns))
+    return table
 
 
 def format_duration(duration: timedelta, *, seconds: bool = False) -> str:
