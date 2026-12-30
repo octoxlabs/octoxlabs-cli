@@ -6,8 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `reports create` and `reports schedules create` choose the inventories of a CBOM: `--template cbom` takes `-i pqc`,
+  `-i certificates` or both. Without `-i` the report holds both. Another inventory is a usage error.
+
 ### Changed
 
+- `--template cbom -i pqc` leaves the certificates out. Before, `-i` did not limit a CBOM, which held the certificates
+  too; leave `-i` out to keep them. A server from before this choice still puts both in.
 - `upgrade` tells a Homebrew installation behind PyPI that the formula follows each release about a day later:
   Homebrew takes a release only once it is a day old.
 

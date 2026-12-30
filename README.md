@@ -499,6 +499,7 @@ octoxlabs reports wait 42 -O reports/
 octoxlabs reports create -t "By OS" --format xlsx --template group_by --group-by OS.Type --query ''
 octoxlabs reports download 42 -O - | unzip -p - '*.csv'
 octoxlabs reports download 42 43 44 --wait -O reports/   # one zip of several reports
+octoxlabs reports create -t "CBOM" --format json --template cbom --wait -O .   # -i pqc or -i certificates for one
 octoxlabs reports create -t "Linux" --format csv --query 'OS.Type = Linux' --to soc@example.com --cc it@example.com
 
 octoxlabs reports list --status failed
@@ -519,7 +520,7 @@ initial report at once, and each run copies it:
 octoxlabs reports schedules create -t "Linux servers" --format csv --query 'OS.Type = Linux' \
     --weekly mon,thu --at 09:00 --to soc@example.com
 octoxlabs reports schedules create -t "Fortnightly" --format pdf --dashboard 3 --every-weeks 2 --on mon --at 07:30
-octoxlabs reports schedules create -t "Monthly CBOM" --format json --template cbom -i pqc --monthly mon --at 06:00
+octoxlabs reports schedules create -t "Monthly CBOM" --format json --template cbom --monthly mon --at 06:00
 
 octoxlabs reports schedules list
 octoxlabs reports schedules update 3 --weekly weekdays --at 07:00

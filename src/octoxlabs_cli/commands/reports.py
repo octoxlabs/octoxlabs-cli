@@ -9,7 +9,7 @@ from typing import Annotated, Any
 
 import typer
 from octoxlabs import OctoxLabs, WaitTimeoutError
-from octoxlabs.models import Report, ReportSchedule, ReportStatus
+from octoxlabs.models import Inventory, Report, ReportSchedule, ReportStatus
 
 from octoxlabs_cli import inventories
 from octoxlabs_cli.commands._options import IntervalOption, OutputOption, WaitTimeoutOption, split_commas, split_ids
@@ -173,9 +173,14 @@ DashboardOption = Annotated[
     ),
 ]
 InventoryOption = Annotated[
-    str | None,
+    list[str] | None,
     typer.Option(
-        "--inventory", "-i", metavar="INVENTORY", show_default=False, help="The inventory; devices by default."
+        "--inventory",
+        "-i",
+        metavar="INVENTORY",
+        show_default=False,
+        help="The inventory; devices by default. A cbom takes pqc, certificates or, repeated or separated with a "
+        "comma, both; both by default.",
     ),
 ]
 FieldOption = Annotated[
@@ -212,6 +217,26 @@ def _addresses(values: list[str] | None) -> list[str]:
     return [address.strip() for value in values or () for address in value.split(",") if address.strip()]
 
 
+CBOM_INVENTORIES = (Inventory.CRYPTOGRAPHY, Inventory.CERTIFICATE)
+"""The inventories a CBOM can hold, in the server's order: --query filters the first one chosen."""
+
+
+def _inventories(template: Template, values: list[str] | None) -> tuple[Inventory, list[Inventory] | None]:
+    """The report's inventory and, for a CBOM limited to some inventories, those."""
+    chosen = list(dict.fromkeys(kind for value in split_commas(values) or () if (kind := inventories.parse(value))))
+    if template is not Template.CBOM:
+        if len(chosen) > 1:
+            raise typer.BadParameter("only the cbom template takes several inventories", param_hint="--inventory")
+        return (chosen[0] if chosen else Inventory.DEVICE), None
+    others = [inventories.name_of(kind) or kind.value for kind in chosen if kind not in CBOM_INVENTORIES]
+    if others:
+        raise typer.BadParameter(
+            f"a cbom report holds pqc and certificates, not {', '.join(others)}", param_hint="--inventory"
+        )
+    ordered = [kind for kind in CBOM_INVENTORIES if kind in chosen]
+    return (ordered or CBOM_INVENTORIES)[0], ordered or None
+
+
 def _content(
     *,
     report_format: Format,
@@ -219,7 +244,7 @@ def _content(
     query_id: list[str] | None,
     query: str | None,
     dashboard: list[str] | None,
-    inventory: str | None,
+    inventory: list[str] | None,
     field: list[str] | None,
     group_by: str | None,
     description: str | None,
@@ -235,16 +260,22 @@ def _content(
     if mail_cc and not mail_to:
         raise typer.BadParameter("--cc needs --to", param_hint="--cc")
     fields = [name.strip() for value in field or () for name in value.split(",") if name.strip()]
+    kind, cbom_inventories = _inventories(template, inventory)
+    options: dict[str, Any] = {}
+    if group_by:
+        options["group_by_field"] = group_by
+    if cbom_inventories:
+        options["inventories"] = [item.report_name for item in cbom_inventories]
     return {
         "report_format": report_format.api_value,
         "template": template.value,
         "query_ids": split_commas(query_id),
         "query": query,
         "dashboard_ids": split_ids(dashboard, "--dashboard"),
-        "inventory": inventories.parse(inventory) or inventories.NAMES["devices"],
+        "inventory": kind,
         "fields": fields or None,
         "description": description,
-        "options": {"group_by_field": group_by} if group_by else None,
+        "options": options or None,
         "include_logo": logo or None,
         "mail_to": _addresses(mail_to) or None,
         "mail_cc": _addresses(mail_cc) or None,
@@ -336,12 +367,17 @@ def get_report(ctx: typer.Context, report_id: ReportArgument, output: OutputOpti
   octoxlabs reports create -t "Weekly" --format pdf --query-id 68d3dcf0-d6fd --dashboard 3 --wait -O reports/
   octoxlabs reports create -t "By OS" --format xlsx --template group_by --group-by OS.Type --query ''
   octoxlabs reports create -t "Health" --format pdf --template health_check --wait -O health.zip
-  octoxlabs reports create -t "CBOM" --format json --template cbom -i pqc --wait -O -  > cbom.zip
+  octoxlabs reports create -t "CBOM" --format json --template cbom --wait -O -  > cbom.zip
+  octoxlabs reports create -t "PQC only" --format json --template cbom -i pqc --wait -O .
 
 Templates allow some formats: query_report, adapter_by_device and vulnerability_by_device make PDF, CSV or XLSX;
 software_by_device, device_by_software and group_by make XLSX; vulnerable_software_by_device makes CSV or XLSX;
-health_check makes PDF (administrators only); cbom makes CycloneDX JSON of PQC records. CSV and XLSX need a query.
+health_check makes PDF (administrators only); cbom makes CycloneDX JSON. CSV and XLSX need a query.
 A report downloads as a zip of its files.
+
+A cbom holds the PQC Inventory and the certificates; -i pqc or -i certificates limits it to one. -q can name saved
+queries of both: each filters only its own inventory, and an inventory without a query comes whole. --query filters
+the first inventory chosen: PQC, unless only certificates are.
 """,
 )
 def create_report(
@@ -753,7 +789,7 @@ def _schedule_at(value: str | None) -> Any:
   octoxlabs reports schedules create -t "Linux servers" --format csv --query 'OS.Type = Linux' \\
       --weekly mon,thu --at 09:00 --to soc@example.com
   octoxlabs reports schedules create -t "Fortnightly" --format pdf --dashboard 3 --every-weeks 2 --on mon --at 07:30
-  octoxlabs reports schedules create -t "Monthly CBOM" --format json --template cbom -i pqc --monthly mon --at 06:00
+  octoxlabs reports schedules create -t "Monthly CBOM" --format json --template cbom --monthly mon --at 06:00
 
 The schedule makes its initial report at once; each run copies it, reading the most recent discovery. The report
 options are those of "reports create".
