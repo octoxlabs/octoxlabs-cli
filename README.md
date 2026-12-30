@@ -12,7 +12,7 @@ output as tables or JSON, messages go to standard error, and every kind of failu
 The CLI is built on the [Octox Labs Python SDK](https://github.com/octoxlabs/py-octoxlabs). It installs two commands
 that do the same thing: `octoxlabs`, and `octox` for short.
 
-It covers discoveries, all 14 inventories with their columns, tags and notes, saved queries, cases, reports,
+It covers discoveries, all 15 inventories with their columns, tags and notes, saved queries, cases, reports,
 dashboards and the platform's settings. Every command describes itself with `--help` or `octoxlabs help COMMAND`.
 
 ## Installation
@@ -274,6 +274,8 @@ octoxlabs discoveries start -c 12 -c 15           # only these connections
 octoxlabs discoveries start --wait                # and wait for it to finish
 octoxlabs discoveries wait 158 --wait-timeout 3600
 octoxlabs discoveries connections 158 --failing   # the connections that left errors
+octoxlabs discoveries steps 158 --status error    # the operations after the connections, such as aggregations
+octoxlabs discoveries progress --watch            # both stages of the most recent one, until it ends
 
 octoxlabs discoveries logs 158                    # its logs, saved here under the server's name
 octoxlabs discoveries logs 158 -O - --level error | less
@@ -306,6 +308,7 @@ devices; the others work the same way.
 | `webapps`         | Web applications   | `PrimaryKey`                                  |
 | `data`            | Data               | `PrimaryKey`                                  |
 | `cryptographies`  | PQC, also `pqc`    | `PrimaryKey`                                  |
+| `products`        | Internal Products  | `PrimaryKey`                                  |
 
 Searches read the inventory of the most recent completed discovery, or of another one with `--discovery ID`. Only a
 discovery that ran every connection has an inventory: one started with `-c` updates the inventory before it. A query
@@ -543,7 +546,24 @@ octoxlabs dashboards data 2 --discovery 150    # as saved when discovery 150 fin
 octoxlabs dashboards data 2 | jq '.charts[] | {name, rows: [.rows[] | {label, count}]}'
 ```
 
-As a table, `dashboards data` shows one line per chart and widget. Dashboards are read-only here.
+As a table, `dashboards data` shows one line per chart and widget, with their ids.
+
+`charts` and `widgets` put them on a dashboard, change and delete them. A chart shows either rows, each the count of a
+saved query, or the values of a field; each type of widget takes options of its own:
+
+```shell
+octoxlabs dashboards charts create 2 -n "Coverage" --type bar --row 68d3dcf0-d6fd=EDR --row a81be2c4-11aa=Antivirus
+octoxlabs dashboards charts create 2 -n "By OS" --type doughnut --group-by OS.Type
+octoxlabs dashboards charts update 12 --add-row 77c0de12-9b1f=Encryption     # the other rows stay
+octoxlabs dashboards charts delete 12 --yes
+
+octoxlabs dashboards widgets options query-trend                             # what this type takes
+octoxlabs dashboards widgets create 2 query-trend --title "EDR trend" --option benchmark_query=68d3dcf0-d6fd \
+    --option target=90 --option query_type=1
+octoxlabs dashboards widgets update 7 --option target=95                     # the other options stay
+```
+
+The server finds a free place for a new chart or widget. Charts and widgets on an inventory's page cannot be changed.
 
 ## Activities and system logs
 
@@ -698,6 +718,16 @@ Showing 21-40 of 141 discoveries. Use --page 3 to see more.
 ```
 
 `--page` reaches the first 10,000 records of an inventory search; `--all` reads any number of them.
+
+## AI agents
+
+[skills/octoxlabs/SKILL.md](skills/octoxlabs/SKILL.md) teaches Claude Code and other agents that read skills how to
+work with the CLI. For Claude Code, copy its folder to your skills:
+
+```shell
+git clone --depth 1 https://github.com/octoxlabs/octoxlabs-cli.git
+mkdir -p ~/.claude/skills && cp -R octoxlabs-cli/skills/octoxlabs ~/.claude/skills/
+```
 
 ## Exit codes
 

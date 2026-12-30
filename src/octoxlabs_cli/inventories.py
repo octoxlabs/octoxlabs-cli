@@ -23,6 +23,7 @@ NAMES: Final[dict[str, Inventory]] = {
     "webapps": Inventory.WEBAPP,
     "data": Inventory.DATA,
     "cryptographies": Inventory.CRYPTOGRAPHY,
+    "products": Inventory.PRODUCT,
 }
 ALIASES: Final[dict[str, str]] = {"pqc": "cryptographies"}
 """Other names for some inventories, such as the one the web interface shows."""
@@ -208,6 +209,16 @@ CRYPTOGRAPHIES = InventorySpec(
     example_fields=("Name", "Algorithm", "KeySize"),
     example_id="tls:10.0.10.140:443",
 )
+PRODUCTS = InventorySpec(
+    inventory=Inventory.PRODUCT,
+    name="products",
+    title="Internal Products",
+    record_id="ID",
+    record_id_help=f"The product's id: {_PRIMARY_KEY}.",
+    example_query="VulnerabilityCount > 0",
+    example_fields=("DeviceHostname", "Product", "Version"),
+    example_id="web-01:nginx",
+)
 
 SPECS: Final[tuple[InventorySpec, ...]] = (
     DEVICES,
@@ -224,5 +235,6 @@ SPECS: Final[tuple[InventorySpec, ...]] = (
     WEBAPPS,
     DATA,
     CRYPTOGRAPHIES,
+    PRODUCTS,
 )
 """Every inventory, in the order the web interface lists them."""

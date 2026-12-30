@@ -6,8 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-31
+
 ### Added
 
+- `dashboards charts get|create|update|delete`: charts of saved queries (`--row QUERY_ID=LABEL`) or of a field's values
+  (`--group-by FIELD`). `update` changes only what is given; `--add-row` and `--remove-row` keep the other rows.
+- `dashboards widgets get|create|update|delete`, and `dashboards widgets options TYPE`, the options a type of widget
+  takes. `--option NAME=VALUE` changes one option and keeps the others.
+- `discoveries steps`: the operations a discovery runs after it fetched its connections, by status, with their
+  duration and time in the queue.
+- `discoveries progress`: a discovery's connections and operations together; `--watch` follows them until it ends.
+- `products`: the Internal Products inventory, with the commands every inventory has.
+- `skills/octoxlabs/SKILL.md`: workflows of the CLI for Claude Code and other agents.
 - `reports create` and `reports schedules create` choose the inventories of a CBOM: `--template cbom` takes `-i pqc`,
   `-i certificates` or both. Without `-i` the report holds both. Another inventory is a usage error.
 
@@ -15,6 +26,7 @@ All notable changes to this project are documented here. The format follows
 
 - `--template cbom -i pqc` leaves the certificates out. Before, `-i` did not limit a CBOM, which held the certificates
   too; leave `-i` out to keep them. A server from before this choice still puts both in.
+- Requires the octoxlabs SDK 1.2.
 - `upgrade` tells a Homebrew installation behind PyPI that the formula follows each release about a day later:
   Homebrew takes a release only once it is a day old.
 

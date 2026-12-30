@@ -9,16 +9,20 @@ import typer
 from octoxlabs.models import Dashboard, DashboardData
 
 from octoxlabs_cli.commands._options import OutputOption
+from octoxlabs_cli.commands.charts import charts_app, widgets_app
 from octoxlabs_cli.listing import AllOption, LimitOption, Listing, PageOption, choose_window, mention_more
 from octoxlabs_cli.output import Column, Output, OutputFormat
 from octoxlabs_cli.state import get_state
 
 app = typer.Typer(
     name="dashboards",
-    help="Dashboards: list them, and read the data of their charts and widgets as JSON, to draw them elsewhere.",
+    help="Dashboards: list them, read the data of their charts and widgets as JSON, to draw them elsewhere, and "
+    "change their charts and widgets.",
     no_args_is_help=True,
     rich_markup_mode="rich",
 )
+app.add_typer(charts_app)
+app.add_typer(widgets_app)
 
 COLUMNS = (
     Column("id", "ID"),

@@ -569,3 +569,148 @@ def test_wait_says_nothing_more_when_connections_cannot_be_read(mocked: response
 
     assert result.exit_code == 0, result.stderr
     assert result.stderr == ""
+
+
+# -- Steps and progress -----------------------------------------------------------------------------------------------
+
+STEPS_URL = f"{BASE_URL}/discoveries/steps"
+
+
+def step(step_id: int, name: str, status: int = 2, **extra: Any) -> dict[str, Any]:
+    return {
+        "id": step_id,
+        "discovery_id": 7,
+        "step": name,
+        "status": status,
+        "start_time": "2026-12-08T10:00:00+03:00",
+        "end_time": "2026-12-08T10:01:05+03:00",
+        "duration": "00:01:05",
+        "queue_duration": "00:00:03",
+        **extra,
+    }
+
+
+WAITING = {"start_time": None, "end_time": None, "duration": None, "queue_duration": None}
+RUNNING = {"end_time": None, "duration": None}
+STEPS = [
+    step(24, "run_case_rules", 4, **WAITING),
+    step(23, "fetch_product_cves", 1, **RUNNING),
+    step(22, "aggregate_ais", 3),
+    step(21, "refresh_indexes"),
+]
+
+
+def rows(items: list[dict[str, Any]]) -> dict[str, Any]:
+    return {"count": len(items), "results": items}
+
+
+@pytest.mark.usefixtures("configured", "token_exchange")
+def test_steps_are_grouped_by_status(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{BASE_URL}/discoveries/last", json=discovery(7, status=1))
+    mocked.get(STEPS_URL, json=rows(STEPS))
+
+    result = run("discoveries", "steps")
+
+    shown = json.loads(result.stdout)
+    assert [(item["name"], item["status"]) for item in shown] == [
+        ("Run Case Rules", "queued"),
+        ("Fetch Product CVEs", "running"),
+        ("Aggregate AIs", "error"),
+        ("Refresh Indexes", "done"),
+    ]
+    assert shown[0]["duration"] is None
+    assert shown[1]["duration_seconds"] > 0
+    assert (shown[3]["step"], shown[3]["duration"], shown[3]["queued"]) == ("refresh_indexes", "1m 5s", "3s")
+    assert "Discovery 7: 1 queued, 1 running, 1 error, 1 done" in result.stderr
+
+
+@pytest.mark.usefixtures("configured", "token_exchange")
+def test_steps_in_a_status(mocked: responses.RequestsMock) -> None:
+    mocked.get(STEPS_URL, json=rows(STEPS))
+
+    result = run("discoveries", "steps", "7", "--status", "error,queued")
+
+    assert [item["status"] for item in json.loads(result.stdout)] == ["queued", "error"]
+
+
+@pytest.mark.usefixtures("configured", "token_exchange")
+def test_a_discovery_without_steps_yet(mocked: responses.RequestsMock) -> None:
+    mocked.get(STEPS_URL, json=rows([]))
+
+    result = run("discoveries", "steps", "7")
+
+    assert json.loads(result.stdout) == []
+    assert "has no operations yet" in result.stderr
+
+
+@pytest.mark.usefixtures("configured")
+@pytest.mark.parametrize(
+    ("arguments", "message"),
+    [
+        (("steps", "7", "--status", "broken"), "unknown status broken; use queued, running, error, done"),
+        (("progress", "7", "--wait-timeout", "5"), "--wait-timeout goes with --watch"),
+    ],
+)
+def test_steps_and_progress_usage_errors(arguments: tuple[str, ...], message: str) -> None:
+    result = run("discoveries", *arguments)
+
+    assert result.exit_code == ExitCode.USAGE
+    assert message in " ".join(result.stderr.replace("│", " ").split())
+
+
+@pytest.mark.usefixtures("configured", "token_exchange")
+def test_progress_shows_both_stages(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{BASE_URL}/discoveries/last", json=discovery(7, status=1, progress=85))
+    mocked.get(f"{DISCOVERIES_URL}/7", json=discovery(7, status=1, progress=85))
+    mocked.get(RUNS_URL, json=rows([run_row(33)]))
+    mocked.get(STEPS_URL, json=rows(STEPS))
+
+    data = json.loads(run("discoveries", "progress").stdout)
+    table = run("discoveries", "progress", "7", "-o", "table").stdout
+
+    assert (data["discovery"]["status"], data["discovery"]["progress"]) == ("running", 85.0)
+    assert [item["connection_id"] for item in data["connections"]] == [33]
+    assert [item["step"] for item in data["steps"]][-1] == "refresh_indexes"
+    assert "Discovery 7: running, 85%" in table
+    assert table.index("Connections") < table.index("Operations") < table.index("Run Case Rules")
+
+
+@pytest.mark.usefixtures("configured", "token_exchange")
+@pytest.mark.parametrize(("ended", "code"), [(2, ExitCode.OK), (3, ExitCode.JOB_FAILED)])
+def test_progress_follows_a_discovery_until_it_ends(
+    mocked: responses.RequestsMock, no_sleep: mock.Mock, ended: int, code: ExitCode
+) -> None:
+    mocked.get(f"{DISCOVERIES_URL}/7", json=discovery(7, status=1, progress=85))
+    mocked.get(f"{DISCOVERIES_URL}/7", json=discovery(7, status=ended))
+    mocked.get(RUNS_URL, json=rows([run_row(33)]))
+    mocked.get(STEPS_URL, json=rows(STEPS))
+    seen: list[str] = []
+
+    with mock.patch("octoxlabs_cli.output.Progress.update", lambda self, text: seen.append(text)):
+        result = run("discoveries", "progress", "7", "--watch")
+
+    assert result.exit_code == code, result.stderr
+    assert json.loads(result.stdout)["discovery"]["id"] == 7
+    [text] = seen
+    assert text.splitlines() == [
+        "Discovery 7: running, 85%",
+        "Connections: 1 success",
+        "Operations: 1 queued, 1 running, 1 error, 1 done",
+        "  now: Fetch Product CVEs",
+    ]
+
+
+@pytest.mark.usefixtures("configured", "token_exchange")
+def test_following_a_discovery_runs_out_of_time(
+    mocked: responses.RequestsMock, no_sleep: mock.Mock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = iter(range(0, 1000, 10))
+    monkeypatch.setattr("octoxlabs._waiting.time.monotonic", lambda: float(next(clock)))
+    mocked.get(f"{DISCOVERIES_URL}/7", json=discovery(7, status=1))
+    mocked.get(RUNS_URL, json=rows([]))
+    mocked.get(STEPS_URL, json=rows([]))
+
+    result = run("discoveries", "progress", "7", "--watch", "--wait-timeout", "15")
+
+    assert result.exit_code == ExitCode.WAIT_TIMEOUT
+    assert "octoxlabs discoveries wait 7" in result.stderr
