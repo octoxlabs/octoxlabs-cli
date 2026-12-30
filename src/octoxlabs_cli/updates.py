@@ -108,7 +108,7 @@ def detect_installation(*, prerelease: bool) -> Installation:
     # Windows keeps the running octoxlabs.exe locked, so an upgrade could not replace it.
     automatic = not _WINDOWS
     if prefix.name == PACKAGE and prefix.parent.name == "venvs":  # $PIPX_HOME/venvs/octoxlabs-cli
-        command = ("pipx", "upgrade", PACKAGE, f"--pip-args={' '.join(pip_options)}")
+        command: tuple[str, ...] = ("pipx", "upgrade", PACKAGE, f"--pip-args={' '.join(pip_options)}")
         return Installation(method=InstallMethod.PIPX, command=command, automatic=automatic)
     if prefix.name == PACKAGE and prefix.parent.name == "tools" and "uv" in prefix.parts:  # uv/tools/octoxlabs-cli
         command = ("uv", "tool", "upgrade", PACKAGE, *(("--prerelease", "allow") if prerelease else ()))
