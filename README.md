@@ -560,6 +560,17 @@ octoxlabs dashboards data 2 | jq '.charts[] | {name, rows: [.rows[] | {label, co
 
 As a table, `dashboards data` shows one line per chart and widget, with their ids.
 
+A new dashboard is private: only you and administrators see it. `--public` shows it to every user, and administrators
+can share it with groups instead:
+
+```shell
+octoxlabs dashboards create -n "EDR coverage"
+octoxlabs dashboards create -n "SOC" -d "For the morning meeting" --group SOC
+octoxlabs dashboards update 2 --public                         # or --private, --name, --description
+octoxlabs dashboards update 2 --add-group SOC --remove-group Interns
+octoxlabs dashboards delete 2                                  # with its charts and widgets; asks first
+```
+
 `charts` and `widgets` put them on a dashboard, change and delete them. A chart shows either rows, each the count of a
 saved query, or the values of a field; each type of widget takes options of its own:
 

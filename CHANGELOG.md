@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-31
+
+### Added
+
+- `dashboards create|update|delete`. A new dashboard is private unless `--public` is given; administrators can share
+  it with groups (`--group`, and `--add-group` and `--remove-group` on `update`). `delete` asks first, and says who
+  else sees the dashboard.
+
 ## [1.2.0] - 2026-12-31
 
 ### Added
@@ -309,7 +317,10 @@ This development release reserves the package name on PyPI.
 - An on-disk cache of access tokens, so that commands run in a row stay under the server's limit on token exchanges.
 - `--debug` to log HTTP requests to standard error.
 
-[Unreleased]: https://github.com/octoxlabs/octoxlabs-cli/compare/v1.0.2...HEAD
+[Unreleased]: https://github.com/octoxlabs/octoxlabs-cli/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/octoxlabs/octoxlabs-cli/compare/v1.2.0...v1.3.0
+[1.2.0]: https://github.com/octoxlabs/octoxlabs-cli/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/octoxlabs/octoxlabs-cli/compare/v1.0.2...v1.1.0
 [1.0.2]: https://github.com/octoxlabs/octoxlabs-cli/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/octoxlabs/octoxlabs-cli/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/octoxlabs/octoxlabs-cli/compare/v0.12.0.dev0...v1.0.0

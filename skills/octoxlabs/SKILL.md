@@ -73,6 +73,7 @@ octoxlabs queries list --search windows -o json                       # is there
 octoxlabs queries folders list -o json                                # where to keep a new one: --folder PATH
 octoxlabs queries create --help
 octoxlabs dashboards list -o json
+octoxlabs dashboards create -n "Windows" -o json                      # a new one, private unless --public
 octoxlabs dashboards charts create DASHBOARD -n "Windows" --type number --row QUERY_ID=Windows
 octoxlabs dashboards widgets options query-trend                      # before creating a widget of a type
 ```
