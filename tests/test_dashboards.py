@@ -167,3 +167,157 @@ def test_data_of_a_dashboard_you_cannot_see(mocked: responses.RequestsMock) -> N
     result = run("dashboards", "data", "9")
 
     assert result.exit_code == ExitCode.NOT_FOUND
+
+
+GROUPS_URL = f"{BASE_URL}/users/groups"
+
+
+def body_of(call: Any) -> Any:
+    return json.loads(call.request.body)
+
+
+def with_group(mocked: responses.RequestsMock, group_id: int, name: str) -> None:
+    mocked.get(
+        GROUPS_URL, match=[matchers.query_param_matcher({"search": name}, strict_match=False)],
+        json=page({"id": group_id, "name": name}),
+    )  # fmt: skip
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_create_is_private_by_default(mocked: responses.RequestsMock) -> None:
+    created = mocked.post(DASHBOARDS_URL, status=201, json=board(id=9, name="EDR", hr_groups=[]))
+
+    result = run("dashboards", "create", "-n", "EDR")
+
+    assert result.exit_code == 0, result.stderr
+    assert body_of(created.calls[0]) == {"name": "EDR", "is_public": False}
+    assert json.loads(result.stdout)["id"] == 9
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_create_a_public_dashboard(mocked: responses.RequestsMock) -> None:
+    created = mocked.post(DASHBOARDS_URL, status=201, json=board(id=9, name="EDR", is_public=True))
+
+    result = run("dashboards", "create", "-n", "EDR", "-d", "Agents", "--public", "-o", "table")
+
+    assert result.exit_code == 0, result.stderr
+    assert body_of(created.calls[0]) == {"name": "EDR", "description": "Agents", "is_public": True}
+    assert result.stdout == "Created the dashboard EDR (id 9)\n"
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_create_shares_with_groups_by_name_or_id(mocked: responses.RequestsMock) -> None:
+    with_group(mocked, 3, "SOC")
+    mocked.get(f"{GROUPS_URL}/3", json={"id": 3, "name": "SOC"})
+    created = mocked.post(DASHBOARDS_URL, status=201, json=board())
+
+    result = run("dashboards", "create", "-n", "EDR", "--group", "SOC", "--group", "3")
+
+    assert result.exit_code == 0, result.stderr
+    assert body_of(created.calls[0]) == {"name": "EDR", "is_public": False, "groups": [3]}
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (["create"], "a dashboard needs a name"),
+        (["create", "-n", "EDR", "--public", "--group", "SOC"], "either --public or --group"),
+        (["update", "2"], "give at least one of"),
+        (["update", "2", "--name", ""], "a dashboard needs a name"),
+    ],
+)
+def test_refused_options(args: list[str], message: str) -> None:
+    result = run("dashboards", *args)
+
+    assert result.exit_code == ExitCode.USAGE
+    assert message in " ".join(result.stderr.replace("│", " ").split())
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_update_sends_only_what_is_given(mocked: responses.RequestsMock) -> None:
+    updated = mocked.patch(f"{DASHBOARDS_URL}/2", json=board(name="Cloud"))
+
+    result = run("dashboards", "update", "2", "--name", "Cloud", "--description", "", "--private", "-o", "table")
+
+    assert result.exit_code == 0, result.stderr
+    assert body_of(updated.calls[0]) == {"name": "Cloud", "description": "", "is_public": False}
+    assert result.stdout == "Updated the dashboard Cloud\n"
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_update_adds_and_removes_groups_and_keeps_the_others(mocked: responses.RequestsMock) -> None:
+    groups = [{"id": 3, "name": "SOC"}, {"id": 5, "name": "Interns"}, {"id": 6, "name": "IT"}]
+    mocked.get(f"{DASHBOARDS_URL}/2", json=board(hr_groups=groups))
+    with_group(mocked, 8, "Audit")
+    updated = mocked.patch(f"{DASHBOARDS_URL}/2", json=board())
+
+    result = run(
+        "dashboards", "update", "2", "--add-group", "Audit", "--remove-group", "Interns", "--remove-group", "6"
+    )
+
+    assert result.exit_code == 0, result.stderr
+    assert body_of(updated.calls[0]) == {"groups": [3, 8]}
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_update_removes_the_last_group(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{DASHBOARDS_URL}/2", json=board())
+    updated = mocked.patch(f"{DASHBOARDS_URL}/2", json=board(hr_groups=[]))
+
+    result = run("dashboards", "update", "2", "--remove-group", "SOC")
+
+    assert result.exit_code == 0, result.stderr
+    assert body_of(updated.calls[0]) == {"groups": []}
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_update_refuses_to_remove_a_group_it_is_not_shared_with(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{DASHBOARDS_URL}/2", json=board())
+
+    result = run("dashboards", "update", "2", "--remove-group", "Interns")
+
+    assert result.exit_code == ExitCode.USAGE
+    assert "is not shared with the group Interns" in " ".join(result.stderr.replace("│", " ").split())
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_delete(mocked: responses.RequestsMock) -> None:
+    for dashboard_id, name in ((2, "Organization"), (3, "Cloud")):
+        mocked.get(f"{DASHBOARDS_URL}/{dashboard_id}", json=board(id=dashboard_id, name=name))
+        mocked.delete(f"{DASHBOARDS_URL}/{dashboard_id}", status=204)
+
+    result = run("dashboards", "delete", "2", "3", "2", "--yes")
+
+    assert result.exit_code == 0, result.stderr
+    assert json.loads(result.stdout) == {"deleted": [2, 3]}
+
+
+@pytest.mark.usefixtures("token_exchange")
+def test_delete_needs_a_confirmation(mocked: responses.RequestsMock) -> None:
+    mocked.get(f"{DASHBOARDS_URL}/2", json=board())
+
+    result = run("dashboards", "delete", "2")
+
+    assert result.exit_code == ExitCode.USAGE
+    assert "Deleting dashboards needs a confirmation" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("changes", "described"),
+    [
+        ({}, "Organization (id 2, shared with SOC)"),
+        ({"is_public": True, "is_constant": True}, "Organization (id 2, built in, public)"),
+        ({"hr_groups": []}, "Organization (id 2)"),
+    ],
+)
+@pytest.mark.usefixtures("token_exchange")
+def test_delete_asks_and_says_who_else_sees_it(
+    mocked: responses.RequestsMock, monkeypatch: pytest.MonkeyPatch, changes: dict[str, Any], described: str
+) -> None:
+    monkeypatch.setattr("octoxlabs_cli.prompts.can_prompt", lambda: True)
+    mocked.get(f"{DASHBOARDS_URL}/2", json=board(**changes))
+
+    result = run("dashboards", "delete", "2", stdin="n\n")
+
+    assert result.exit_code == 1
+    assert f"Delete the dashboard {described}, with its charts and widgets?" in result.stderr
